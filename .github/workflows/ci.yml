@@ -1,0 +1,63 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  macos:
+    # The Apple backend uses libproc and CoreSimulator, so the full workspace is macOS-only.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - run: rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: python3 setup/test_setup.py
+  install:
+    # The one-line installer for real, into empty home folders. setup/test_setup.py covers the refusals.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install and run
+        run: |
+          export CARGO_HOME="$HOME/.cargo" RUSTUP_HOME="$HOME/.rustup" CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          # Git fetches this checkout in place of the address in install.sh, with the commit under test as its main.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$GITHUB_WORKSPACE.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/airbugg/leansim
+          git update-ref refs/heads/main HEAD
+          export HOME="$RUNNER_TEMP/plain home"; mkdir -p "$HOME"
+          sh -s -- --no-claude < install.sh
+          test ! -e "$HOME/.claude"
+          export HOME="$RUNNER_TEMP/claude home"; mkdir -p "$HOME/.claude"
+          sh < install.sh
+          "$HOME/.local/bin/leansim" version | grep -F "(commit $(git rev-parse HEAD))"
+          "$HOME/.local/bin/leansim" list
+          test -x "$HOME/.claude/hooks/leansim-guard.py"
+          test -f "$HOME/.claude/skills/leansim-simulators/SKILL.md"
+          git -c user.name=ci -c user.email=ci@example.com commit -q --allow-empty -m "A newer revision"
+          git update-ref refs/heads/main HEAD
+          sh < install.sh
+          "$HOME/.local/bin/leansim" version | grep -F "(commit $(git rev-parse HEAD))"
+  core-linux:
+    # leansim-core is backend-neutral and must stay portable (the Android backend will run on Linux hosts).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: rustup default stable
+      - run: cargo clippy -p leansim-core --all-targets -- -D warnings
+      - run: cargo test -p leansim-core
+      - name: Build check with the oldest Rust that Cargo.toml promises
+        run: |
+          oldest=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$oldest" --profile minimal --target aarch64-apple-darwin
+          cargo "+$oldest" check --locked --workspace --target aarch64-apple-darwin

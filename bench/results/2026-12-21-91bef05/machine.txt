@@ -1,0 +1,8 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+Apple M4
+17179869184
+13:10  up 7 days, 22:11, 1 user, load averages: 11.25 9.30 25.19
+simslim 5c2af897ca38de1e51cb84bd5cf71724e698f2d8b82c1057dcbdfadb898c00bc  bin/simslim
+leansim 67684e33138889fd88f80720d25296bc266b139675e789c80694a00b2cadadbf  leansim (build 91bef05)

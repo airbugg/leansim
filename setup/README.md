@@ -1,0 +1,75 @@
+# What the installer does
+
+The one-line installer in the [README](../README.md#install) runs `install.sh`. That script stops unless Xcode is
+installed. If there is no Rust, it runs `brew install rust`, which may also update other Homebrew packages. It then
+fetches the source into a temporary folder, runs `setup/install.sh` from it and deletes the folder. Rerunning it updates
+leansim.
+
+`setup/install.sh` builds leansim from the source it sits in and sets up Claude Code to use it. It needs Xcode with a
+simulator runtime, and Rust 1.95 or later.
+
+## On a work Mac
+
+The one-liner runs whatever is on `main` at that moment. To install only code that your security team has reviewed, give
+them `SECURITY.md` and this page, then use a clone at the commit they approved:
+
+```sh
+commit=<the full 40-character commit they approved>
+git clone https://github.com/airbugg/leansim &&
+  cd ./leansim &&
+  git checkout --detach "$commit" &&
+  test "$(git rev-parse HEAD)" = "$commit" &&
+  setup/install.sh --no-claude
+```
+
+The lines are chained, so nothing is installed unless the checkout is exactly that commit. `--no-claude` installs only the
+leansim command. Leave it out if they also approve the Claude Code changes below.
+
+## What it changes
+
+| What | Where |
+|---|---|
+| The leansim binary, built from this source. Replaces an existing one. | `~/.local/bin/leansim` |
+| A skill with the commands to use | `~/.claude/skills/leansim-simulators/SKILL.md` |
+| A marked block telling Claude to follow that skill, in every project | `~/.claude/CLAUDE.md` |
+| A hook program, and its entry under `hooks.PreToolUse` | `~/.claude/hooks/leansim-guard.py`, `~/.claude/settings.json` |
+
+The Claude Code part runs if `~/.claude` exists, `CLAUDE_CONFIG_DIR` is set or the `claude` command is found. If
+`CLAUDE_CONFIG_DIR` is set, that folder is used instead of `~/.claude`. `--no-claude` and `--no-hooks` skip a part. They
+don't remove what an earlier run added.
+
+`setup/install.sh` checks the Claude files before it builds. If one is malformed, it stops before changing anything,
+though the one-liner may already have installed Rust. A changed file is first copied to
+`<file>.bak-leansim-<time>-<random>`, with the same permissions. Setup also searches installed skills and plugins for the
+words simctl, simulator and emulator, and prints the matching file names. Cargo downloads the locked Rust
+dependencies from crates.io.
+
+## The hook
+
+Claude Code passes every Bash command to the hook before running it. The hook stores and sends nothing, runs no
+other program, and allows anything it can't parse. It is a reminder, not a security boundary. It blocks, naming
+the command to use instead:
+
+- `simslim …`
+- `xcrun simctl boot …`
+- `emulator -avd …` or `emulator @…` without `-gpu`
+
+Set `LEANSIM_GUARD=off` to turn it off for one session. It doesn't see Xcode's own test runs, which boot
+simulators themselves. A simulator slimmed with `leansim on` stays slim across those boots on iOS 18.5 and later,
+but the copies Xcode makes for parallel testing start unslimmed.
+
+## Uninstall
+
+1. Run `leansim off <udid> --preserve-boot-state` on each simulator you want back to normal.
+2. Remove the `leansim-guard.py` entry from `~/.claude/settings.json`, and the block between the `leansim` markers
+   from `~/.claude/CLAUDE.md`.
+3. Delete the hook `~/.claude/hooks/leansim-guard.py` and the skill `~/.claude/skills/leansim-simulators/SKILL.md`. If
+   you had your own hook or skill at that path, restore it from the `.bak-leansim-…` copy beside it.
+4. Delete `~/.local/bin/leansim`, and `~/Library/Caches/leansim` if it exists.
+
+If you set `CLAUDE_CONFIG_DIR`, use that folder instead of `~/.claude`. If you once installed leansim with
+`cargo install`, also run `cargo uninstall leansim-cli`. Rust stays installed.
+
+## Tests
+
+`python3 setup/test_setup.py` checks the hook, the file changes and the installers in temporary folders.

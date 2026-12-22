@@ -1,0 +1,23 @@
+[package]
+name = "leansim-cli"
+description = "The leansim command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "leansim"
+path = "src/main.rs"
+
+[dependencies]
+leansim-core.workspace = true
+leansim-apple.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+libc.workspace = true
+leansim-android.workspace = true

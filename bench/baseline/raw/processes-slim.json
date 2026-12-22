@@ -1,0 +1,457 @@
+{
+  "udid": "52775B89-BE8D-476A-B8E6-3D7F1C9F2057",
+  "name": "leansim-bench-75726-1",
+  "processes": [
+    {
+      "pid": 707,
+      "command": "SpringBoard",
+      "bytes": 79691776,
+      "cpu": 0.4
+    },
+    {
+      "pid": 860,
+      "command": "Spotlight",
+      "bytes": 26214400,
+      "cpu": 0
+    },
+    {
+      "pid": 850,
+      "command": "WidgetRenderer_Default",
+      "bytes": 23068672,
+      "cpu": 0
+    },
+    {
+      "pid": 855,
+      "command": "MercuryPosterExtension",
+      "bytes": 23068672,
+      "cpu": 0
+    },
+    {
+      "pid": 719,
+      "command": "backboardd",
+      "bytes": 18874368,
+      "cpu": 0
+    },
+    {
+      "pid": 710,
+      "command": "assistantd",
+      "bytes": 17825792,
+      "cpu": 0
+    },
+    {
+      "pid": 714,
+      "command": "routined",
+      "bytes": 16777216,
+      "cpu": 0
+    },
+    {
+      "pid": 720,
+      "command": "sharingd",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 722,
+      "command": "locationd",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 830,
+      "command": "InputUI",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 704,
+      "command": "launchd_sim",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 785,
+      "command": "AccessibilityUIServer",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 796,
+      "command": "geod",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 715,
+      "command": "biomed",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 773,
+      "command": "donotdisturbd",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 834,
+      "command": "profiled",
+      "bytes": 10061824,
+      "cpu": 0
+    },
+    {
+      "pid": 845,
+      "command": "iconservicesagent",
+      "bytes": 9848832,
+      "cpu": 0
+    },
+    {
+      "pid": 713,
+      "command": "mediaremoted",
+      "bytes": 9635840,
+      "cpu": 0
+    },
+    {
+      "pid": 856,
+      "command": "MTLCompilerService",
+      "bytes": 9160704,
+      "cpu": 0
+    },
+    {
+      "pid": 895,
+      "command": "MTLCompilerService",
+      "bytes": 9127936,
+      "cpu": 0
+    },
+    {
+      "pid": 724,
+      "command": "dasd",
+      "bytes": 9062400,
+      "cpu": 0
+    },
+    {
+      "pid": 717,
+      "command": "mobiletimerd",
+      "bytes": 8914944,
+      "cpu": 0
+    },
+    {
+      "pid": 780,
+      "command": "usernotificationsd",
+      "bytes": 8636416,
+      "cpu": 0
+    },
+    {
+      "pid": 982,
+      "command": "ContextService",
+      "bytes": 8439808,
+      "cpu": 0
+    },
+    {
+      "pid": 787,
+      "command": "securityd",
+      "bytes": 8407040,
+      "cpu": 0
+    },
+    {
+      "pid": 725,
+      "command": "sleepd",
+      "bytes": 8325120,
+      "cpu": 0
+    },
+    {
+      "pid": 711,
+      "command": "runningboardd",
+      "bytes": 7964672,
+      "cpu": 0
+    },
+    {
+      "pid": 1044,
+      "command": "NPKCompanionAgent",
+      "bytes": 7604224,
+      "cpu": 0
+    },
+    {
+      "pid": 1045,
+      "command": "fileproviderd",
+      "bytes": 7538688,
+      "cpu": 0
+    },
+    {
+      "pid": 723,
+      "command": "nanoprefsyncd",
+      "bytes": 7407616,
+      "cpu": 0
+    },
+    {
+      "pid": 732,
+      "command": "dtdeviceinfod",
+      "bytes": 7211008,
+      "cpu": 0
+    },
+    {
+      "pid": 831,
+      "command": "dmd",
+      "bytes": 7178240,
+      "cpu": 0
+    },
+    {
+      "pid": 1038,
+      "command": "addressbooksyncd",
+      "bytes": 7178240,
+      "cpu": 0
+    },
+    {
+      "pid": 793,
+      "command": "eligibilityd",
+      "bytes": 7145472,
+      "cpu": 0
+    },
+    {
+      "pid": 1039,
+      "command": "companionappd",
+      "bytes": 7112704,
+      "cpu": 0
+    },
+    {
+      "pid": 1041,
+      "command": "brookcompaniond",
+      "bytes": 7047168,
+      "cpu": 0
+    },
+    {
+      "pid": 1040,
+      "command": "bulletindistributord",
+      "bytes": 6719488,
+      "cpu": 0
+    },
+    {
+      "pid": 815,
+      "command": "trustd",
+      "bytes": 6555648,
+      "cpu": 0
+    },
+    {
+      "pid": 706,
+      "command": "UserEventAgent",
+      "bytes": 6539264,
+      "cpu": 0
+    },
+    {
+      "pid": 871,
+      "command": "AppIntentsLiveEntityService",
+      "bytes": 6539264,
+      "cpu": 0
+    },
+    {
+      "pid": 716,
+      "command": "fileindexerd",
+      "bytes": 6490112,
+      "cpu": 0
+    },
+    {
+      "pid": 833,
+      "command": "appprotectiond",
+      "bytes": 6473728,
+      "cpu": 0
+    },
+    {
+      "pid": 792,
+      "command": "featureaccessd",
+      "bytes": 6440960,
+      "cpu": 0
+    },
+    {
+      "pid": 712,
+      "command": "accountsd",
+      "bytes": 6408192,
+      "cpu": 0
+    },
+    {
+      "pid": 765,
+      "command": "nsurlsessiond",
+      "bytes": 6359040,
+      "cpu": 0
+    },
+    {
+      "pid": 727,
+      "command": "CoreSimulatorBridge",
+      "bytes": 6342656,
+      "cpu": 0
+    },
+    {
+      "pid": 857,
+      "command": "DeviceConfigurationAgent",
+      "bytes": 6326272,
+      "cpu": 0
+    },
+    {
+      "pid": 837,
+      "command": "pkd",
+      "bytes": 6309888,
+      "cpu": 0
+    },
+    {
+      "pid": 768,
+      "command": "lsd",
+      "bytes": 6244352,
+      "cpu": 0
+    },
+    {
+      "pid": 709,
+      "command": "logd",
+      "bytes": 6162432,
+      "cpu": 0
+    },
+    {
+      "pid": 862,
+      "command": "biomesyncd",
+      "bytes": 6162432,
+      "cpu": 0
+    },
+    {
+      "pid": 795,
+      "command": "tccd",
+      "bytes": 6113280,
+      "cpu": 0
+    },
+    {
+      "pid": 772,
+      "command": "nanoregistryd",
+      "bytes": 6064128,
+      "cpu": 0
+    },
+    {
+      "pid": 730,
+      "command": "deviceconfigurationd",
+      "bytes": 5933056,
+      "cpu": 0
+    },
+    {
+      "pid": 767,
+      "command": "pasted",
+      "bytes": 5900288,
+      "cpu": 0
+    },
+    {
+      "pid": 788,
+      "command": "systemstatusd",
+      "bytes": 5801984,
+      "cpu": 0
+    },
+    {
+      "pid": 721,
+      "command": "ManagedSettingsAgent",
+      "bytes": 5703680,
+      "cpu": 0
+    },
+    {
+      "pid": 842,
+      "command": "localizationswitcherd",
+      "bytes": 5474304,
+      "cpu": 0
+    },
+    {
+      "pid": 759,
+      "command": "diagnosticd",
+      "bytes": 5425152,
+      "cpu": 0
+    },
+    {
+      "pid": 770,
+      "command": "containermanagerd",
+      "bytes": 5425152,
+      "cpu": 0
+    },
+    {
+      "pid": 729,
+      "command": "configd_sim",
+      "bytes": 5294080,
+      "cpu": 0
+    },
+    {
+      "pid": 766,
+      "command": "containermanagerd_system",
+      "bytes": 5294080,
+      "cpu": 0
+    },
+    {
+      "pid": 1042,
+      "command": "eventkitsyncd",
+      "bytes": 5031936,
+      "cpu": 0
+    },
+    {
+      "pid": 728,
+      "command": "revisiond",
+      "bytes": 4966400,
+      "cpu": 0
+    },
+    {
+      "pid": 763,
+      "command": "cfprefsd",
+      "bytes": 4966400,
+      "cpu": 0
+    },
+    {
+      "pid": 775,
+      "command": "com.apple.datamigrator",
+      "bytes": 4950016,
+      "cpu": 0
+    },
+    {
+      "pid": 1043,
+      "command": "appconduitd",
+      "bytes": 4802560,
+      "cpu": 0
+    },
+    {
+      "pid": 914,
+      "command": "UserFontManager",
+      "bytes": 4737024,
+      "cpu": 0
+    },
+    {
+      "pid": 835,
+      "command": "fontservicesd",
+      "bytes": 4589568,
+      "cpu": 0
+    },
+    {
+      "pid": 983,
+      "command": "nanoregistrylaunchd",
+      "bytes": 4311040,
+      "cpu": 0
+    },
+    {
+      "pid": 726,
+      "command": "distnoted",
+      "bytes": 4294656,
+      "cpu": 0
+    },
+    {
+      "pid": 1132,
+      "command": "filecoordinationd",
+      "bytes": 4163584,
+      "cpu": 0
+    },
+    {
+      "pid": 731,
+      "command": "notifyd",
+      "bytes": 2819072,
+      "cpu": 0
+    },
+    {
+      "pid": 718,
+      "command": "syslogd",
+      "bytes": 2475008,
+      "cpu": 0
+    },
+    {
+      "pid": 744,
+      "command": "aslmanager",
+      "bytes": 2032640,
+      "cpu": 0
+    }
+  ],
+  "totalBytes": 692884480
+}

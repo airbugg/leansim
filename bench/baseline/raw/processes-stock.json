@@ -1,0 +1,1291 @@
+{
+  "udid": "52775B89-BE8D-476A-B8E6-3D7F1C9F2057",
+  "name": "leansim-bench-75726-1",
+  "processes": [
+    {
+      "pid": 99093,
+      "command": "SpringBoard",
+      "bytes": 83886080,
+      "cpu": 2.9
+    },
+    {
+      "pid": 99646,
+      "command": "MobileCal",
+      "bytes": 33554432,
+      "cpu": 0
+    },
+    {
+      "pid": 99232,
+      "command": "PosterBoard",
+      "bytes": 26214400,
+      "cpu": 0.2
+    },
+    {
+      "pid": 99285,
+      "command": "WidgetRenderer_Default",
+      "bytes": 26214400,
+      "cpu": 1.9
+    },
+    {
+      "pid": 99295,
+      "command": "Spotlight",
+      "bytes": 26214400,
+      "cpu": 0
+    },
+    {
+      "pid": 99089,
+      "command": "launchd_sim",
+      "bytes": 25165824,
+      "cpu": 1.8
+    },
+    {
+      "pid": 99173,
+      "command": "chronod",
+      "bytes": 24117248,
+      "cpu": 4.8
+    },
+    {
+      "pid": 99274,
+      "command": "homed",
+      "bytes": 24117248,
+      "cpu": 0
+    },
+    {
+      "pid": 99372,
+      "command": "amsengagementd",
+      "bytes": 24117248,
+      "cpu": 6.7
+    },
+    {
+      "pid": 99293,
+      "command": "MercuryPosterExtension",
+      "bytes": 23068672,
+      "cpu": 0.2
+    },
+    {
+      "pid": 99114,
+      "command": "backboardd",
+      "bytes": 20971520,
+      "cpu": 0
+    },
+    {
+      "pid": 99314,
+      "command": "assetsd",
+      "bytes": 20971520,
+      "cpu": 0.3
+    },
+    {
+      "pid": 99327,
+      "command": "GeneralMapsWidget",
+      "bytes": 20971520,
+      "cpu": 0
+    },
+    {
+      "pid": 99354,
+      "command": "PhotosReliveWidget",
+      "bytes": 20971520,
+      "cpu": 0
+    },
+    {
+      "pid": 99103,
+      "command": "healthd",
+      "bytes": 19922944,
+      "cpu": 0
+    },
+    {
+      "pid": 99095,
+      "command": "assistantd",
+      "bytes": 16777216,
+      "cpu": 0
+    },
+    {
+      "pid": 99413,
+      "command": "suggestd",
+      "bytes": 16777216,
+      "cpu": 0
+    },
+    {
+      "pid": 211,
+      "command": "FitnessWidget",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99190,
+      "command": "callservicesd",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99195,
+      "command": "geod",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99203,
+      "command": "financed",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99216,
+      "command": "InputUI",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99335,
+      "command": "PhotosPosterProvider",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99337,
+      "command": "EmojiPosterExtension",
+      "bytes": 15728640,
+      "cpu": 0
+    },
+    {
+      "pid": 99101,
+      "command": "routined",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99115,
+      "command": "sharingd",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99117,
+      "command": "locationd",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99122,
+      "command": "passd",
+      "bytes": 14680064,
+      "cpu": 0.5
+    },
+    {
+      "pid": 99169,
+      "command": "siriactionsd",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99287,
+      "command": "calaccessd",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99346,
+      "command": "AmbientPhotoFramePosterProvider",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99422,
+      "command": "com.apple.MapKit.SnapshotService",
+      "bytes": 14680064,
+      "cpu": 0
+    },
+    {
+      "pid": 99288,
+      "command": "gamed",
+      "bytes": 13631488,
+      "cpu": 0
+    },
+    {
+      "pid": 99332,
+      "command": "ImagePlaygroundPosterExtension",
+      "bytes": 13631488,
+      "cpu": 0
+    },
+    {
+      "pid": 99333,
+      "command": "CollectionsPoster",
+      "bytes": 13631488,
+      "cpu": 0
+    },
+    {
+      "pid": 99336,
+      "command": "PridePosterExtension",
+      "bytes": 13631488,
+      "cpu": 0
+    },
+    {
+      "pid": 99343,
+      "command": "AegirPoster",
+      "bytes": 13631488,
+      "cpu": 0
+    },
+    {
+      "pid": 99512,
+      "command": "BatteriesAvocadoWidgetExtension",
+      "bytes": 13631488,
+      "cpu": 0
+    },
+    {
+      "pid": 99102,
+      "command": "axassetsd",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99175,
+      "command": "AccessibilityUIServer",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99215,
+      "command": "maild",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99257,
+      "command": "generativeexperiencesd",
+      "bytes": 12582912,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99270,
+      "command": "mobileassetd",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99328,
+      "command": "Unity2025Poster",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99329,
+      "command": "MercuryPosterExtension",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99330,
+      "command": "ClockPosterExtension",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99331,
+      "command": "InfographPoster",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99334,
+      "command": "GradientPosterExtension",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99339,
+      "command": "UnityPoster",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99344,
+      "command": "ExtragalacticPoster",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99345,
+      "command": "WeatherPoster",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 99509,
+      "command": "itunesstored",
+      "bytes": 12582912,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99743,
+      "command": "PeopleWidget_iOSExtension",
+      "bytes": 12582912,
+      "cpu": 0
+    },
+    {
+      "pid": 115,
+      "command": "SafariWidgetExtension",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 186,
+      "command": "PassbookWidgetsExtension-iPhone",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99094,
+      "command": "logd",
+      "bytes": 11534336,
+      "cpu": 0.4
+    },
+    {
+      "pid": 99107,
+      "command": "biomed",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99181,
+      "command": "cloudd",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99234,
+      "command": "searchd",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99463,
+      "command": "ScreenTimeAgent",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99505,
+      "command": "itunescloudd",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99541,
+      "command": "BatteriesWidgetExtension",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99749,
+      "command": "promotedcontentd",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99754,
+      "command": "mediaanalysisd",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99872,
+      "command": "SleepWidgetExtension",
+      "bytes": 11534336,
+      "cpu": 0
+    },
+    {
+      "pid": 99096,
+      "command": "runningboardd",
+      "bytes": 10485760,
+      "cpu": 0.5
+    },
+    {
+      "pid": 99100,
+      "command": "mediaremoted",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 99110,
+      "command": "identityservicesd",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 99119,
+      "command": "dasd",
+      "bytes": 10485760,
+      "cpu": 1.4
+    },
+    {
+      "pid": 99167,
+      "command": "liveactivitiesd",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 99178,
+      "command": "donotdisturbd",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 99204,
+      "command": "profiled",
+      "bytes": 10485760,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99464,
+      "command": "ScreenTimeSettingsAgent",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 99783,
+      "command": "PromotedContentJetService",
+      "bytes": 10485760,
+      "cpu": 0
+    },
+    {
+      "pid": 99751,
+      "command": "spotlightknowledged.updater",
+      "bytes": 10160128,
+      "cpu": 0
+    },
+    {
+      "pid": 99280,
+      "command": "iconservicesagent",
+      "bytes": 10143744,
+      "cpu": 0
+    },
+    {
+      "pid": 99576,
+      "command": "ScreenTimeWidgetExtension",
+      "bytes": 10029056,
+      "cpu": 0
+    },
+    {
+      "pid": 99205,
+      "command": "SafariBookmarksSyncAgent",
+      "bytes": 9996288,
+      "cpu": 0.2
+    },
+    {
+      "pid": 99174,
+      "command": "usernotificationsd",
+      "bytes": 9947136,
+      "cpu": 0
+    },
+    {
+      "pid": 99247,
+      "command": "appleaccountd",
+      "bytes": 9881600,
+      "cpu": 0
+    },
+    {
+      "pid": 99325,
+      "command": "appstored",
+      "bytes": 9865216,
+      "cpu": 0
+    },
+    {
+      "pid": 99127,
+      "command": "rapportd",
+      "bytes": 9816064,
+      "cpu": 0
+    },
+    {
+      "pid": 99198,
+      "command": "weatherd",
+      "bytes": 9799680,
+      "cpu": 0
+    },
+    {
+      "pid": 138,
+      "command": "MirroredWidgetExtension",
+      "bytes": 9750528,
+      "cpu": 0
+    },
+    {
+      "pid": 99157,
+      "command": "nsurlsessiond",
+      "bytes": 9603072,
+      "cpu": 0
+    },
+    {
+      "pid": 105,
+      "command": "HealthMentalHealthWidgetExtension",
+      "bytes": 9455616,
+      "cpu": 0
+    },
+    {
+      "pid": 162,
+      "command": "AdaptiveMusicWidget",
+      "bytes": 9455616,
+      "cpu": 0
+    },
+    {
+      "pid": 99460,
+      "command": "textunderstandingd",
+      "bytes": 9455616,
+      "cpu": 0
+    },
+    {
+      "pid": 99147,
+      "command": "diagnosticd",
+      "bytes": 9390080,
+      "cpu": 13.3
+    },
+    {
+      "pid": 99282,
+      "command": "modelmanagerd",
+      "bytes": 9357312,
+      "cpu": 0
+    },
+    {
+      "pid": 99537,
+      "command": "MTLCompilerService",
+      "bytes": 9340928,
+      "cpu": 0
+    },
+    {
+      "pid": 99839,
+      "command": "SelectPerson_iOS",
+      "bytes": 9242624,
+      "cpu": 0
+    },
+    {
+      "pid": 99210,
+      "command": "findmylocated",
+      "bytes": 9029632,
+      "cpu": 0
+    },
+    {
+      "pid": 99290,
+      "command": "MTLCompilerService",
+      "bytes": 8996864,
+      "cpu": 0
+    },
+    {
+      "pid": 99214,
+      "command": "linkd",
+      "bytes": 8931328,
+      "cpu": 0
+    },
+    {
+      "pid": 99360,
+      "command": "modelcatalogd",
+      "bytes": 8931328,
+      "cpu": 0
+    },
+    {
+      "pid": 240,
+      "command": "HealthCycleTrackingWidgetExtension",
+      "bytes": 8914944,
+      "cpu": 0
+    },
+    {
+      "pid": 99503,
+      "command": "MTLCompilerService",
+      "bytes": 8882176,
+      "cpu": 0
+    },
+    {
+      "pid": 108,
+      "command": "BridgeWidgetExtension",
+      "bytes": 8783872,
+      "cpu": 0
+    },
+    {
+      "pid": 99747,
+      "command": "jetpackassetd",
+      "bytes": 8669184,
+      "cpu": 0
+    },
+    {
+      "pid": 99286,
+      "command": "corespeechd",
+      "bytes": 8603648,
+      "cpu": 0
+    },
+    {
+      "pid": 99120,
+      "command": "sleepd",
+      "bytes": 8587264,
+      "cpu": 0
+    },
+    {
+      "pid": 99177,
+      "command": "securityd",
+      "bytes": 8521728,
+      "cpu": 0
+    },
+    {
+      "pid": 99283,
+      "command": "ContextService",
+      "bytes": 8521728,
+      "cpu": 0
+    },
+    {
+      "pid": 113,
+      "command": "AccessibilityControlsExtension",
+      "bytes": 8472576,
+      "cpu": 0
+    },
+    {
+      "pid": 99756,
+      "command": "voicebankingd",
+      "bytes": 8456192,
+      "cpu": 0.1
+    },
+    {
+      "pid": 329,
+      "command": "HealthBalanceWidgetExtension",
+      "bytes": 8390656,
+      "cpu": 17.5
+    },
+    {
+      "pid": 343,
+      "command": "BarcodeScannerWidgetExtension",
+      "bytes": 8390656,
+      "cpu": 94.2
+    },
+    {
+      "pid": 99258,
+      "command": "sirittsd",
+      "bytes": 8357888,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99348,
+      "command": "photoanalysisd",
+      "bytes": 8259584,
+      "cpu": 0
+    },
+    {
+      "pid": 99265,
+      "command": "AdaptiveMusicControl",
+      "bytes": 8210432,
+      "cpu": 0
+    },
+    {
+      "pid": 183,
+      "command": "FamilyControlsAgent",
+      "bytes": 8079360,
+      "cpu": 0
+    },
+    {
+      "pid": 99170,
+      "command": "contactsd",
+      "bytes": 8013824,
+      "cpu": 0
+    },
+    {
+      "pid": 99192,
+      "command": "trustd",
+      "bytes": 7948288,
+      "cpu": 1
+    },
+    {
+      "pid": 99527,
+      "command": "akd",
+      "bytes": 7948288,
+      "cpu": 0
+    },
+    {
+      "pid": 99272,
+      "command": "ControlCenterControlsExtension",
+      "bytes": 7899136,
+      "cpu": 0
+    },
+    {
+      "pid": 99384,
+      "command": "MauiAUSP",
+      "bytes": 7899136,
+      "cpu": 0
+    },
+    {
+      "pid": 99153,
+      "command": "apsd",
+      "bytes": 7882752,
+      "cpu": 0
+    },
+    {
+      "pid": 99952,
+      "command": "HearingWidgetExtension",
+      "bytes": 7849984,
+      "cpu": 0
+    },
+    {
+      "pid": 99188,
+      "command": "syncdefaultsd",
+      "bytes": 7817216,
+      "cpu": 0
+    },
+    {
+      "pid": 99237,
+      "command": "fitnesscoachingd",
+      "bytes": 7784448,
+      "cpu": 0
+    },
+    {
+      "pid": 99218,
+      "command": "dmd",
+      "bytes": 7768064,
+      "cpu": 0
+    },
+    {
+      "pid": 99197,
+      "command": "familycircled",
+      "bytes": 7718912,
+      "cpu": 0
+    },
+    {
+      "pid": 99437,
+      "command": "SiriAUSP",
+      "bytes": 7702528,
+      "cpu": 0
+    },
+    {
+      "pid": 99997,
+      "command": "TVRemoteWidget",
+      "bytes": 7702528,
+      "cpu": 0
+    },
+    {
+      "pid": 99533,
+      "command": "medialibraryd",
+      "bytes": 7686144,
+      "cpu": 0
+    },
+    {
+      "pid": 99098,
+      "command": "replicatord",
+      "bytes": 7669760,
+      "cpu": 1.2
+    },
+    {
+      "pid": 99424,
+      "command": "geoanalyticsd",
+      "bytes": 7653376,
+      "cpu": 0
+    },
+    {
+      "pid": 99353,
+      "command": "com.apple.MobileAsset.DownloadService.Builtin",
+      "bytes": 7636992,
+      "cpu": 0
+    },
+    {
+      "pid": 99439,
+      "command": "MacinTalkAUSP",
+      "bytes": 7604224,
+      "cpu": 0
+    },
+    {
+      "pid": 99779,
+      "command": "FitnessIntelligenceInferenceService",
+      "bytes": 7456768,
+      "cpu": 0
+    },
+    {
+      "pid": 99183,
+      "command": "eligibilityd",
+      "bytes": 7440384,
+      "cpu": 0
+    },
+    {
+      "pid": 99099,
+      "command": "accountsd",
+      "bytes": 7243776,
+      "cpu": 0
+    },
+    {
+      "pid": 99755,
+      "command": "homeeventsd",
+      "bytes": 7227392,
+      "cpu": 0
+    },
+    {
+      "pid": 99374,
+      "command": "swcd",
+      "bytes": 7211008,
+      "cpu": 0
+    },
+    {
+      "pid": 99553,
+      "command": "IntentsExtension",
+      "bytes": 7211008,
+      "cpu": 0
+    },
+    {
+      "pid": 99132,
+      "command": "dtdeviceinfod",
+      "bytes": 7161856,
+      "cpu": 0
+    },
+    {
+      "pid": 99610,
+      "command": "communicationtrustd",
+      "bytes": 7129088,
+      "cpu": 0
+    },
+    {
+      "pid": 99748,
+      "command": "fitnessintelligenced",
+      "bytes": 7112704,
+      "cpu": 0
+    },
+    {
+      "pid": 99746,
+      "command": "managedassetsd",
+      "bytes": 7063552,
+      "cpu": 0
+    },
+    {
+      "pid": 99209,
+      "command": "UsageTrackingAgent",
+      "bytes": 7030784,
+      "cpu": 0
+    },
+    {
+      "pid": 99116,
+      "command": "ManagedSettingsAgent",
+      "bytes": 6916096,
+      "cpu": 0
+    },
+    {
+      "pid": 99105,
+      "command": "tccd",
+      "bytes": 6883328,
+      "cpu": 0
+    },
+    {
+      "pid": 99092,
+      "command": "UserEventAgent",
+      "bytes": 6866944,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99206,
+      "command": "webbookmarksd",
+      "bytes": 6817792,
+      "cpu": 0
+    },
+    {
+      "pid": 99161,
+      "command": "gamecontrollerd",
+      "bytes": 6801408,
+      "cpu": 0
+    },
+    {
+      "pid": 99156,
+      "command": "triald",
+      "bytes": 6785024,
+      "cpu": 0
+    },
+    {
+      "pid": 99235,
+      "command": "pkd",
+      "bytes": 6785024,
+      "cpu": 0
+    },
+    {
+      "pid": 99266,
+      "command": "DeviceConfigurationAgent",
+      "bytes": 6752256,
+      "cpu": 0
+    },
+    {
+      "pid": 99445,
+      "command": "sociallayerd",
+      "bytes": 6735872,
+      "cpu": 0
+    },
+    {
+      "pid": 99200,
+      "command": "diagnosticextensionsd",
+      "bytes": 6686720,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99112,
+      "command": "appprotectiond",
+      "bytes": 6653952,
+      "cpu": 0
+    },
+    {
+      "pid": 99829,
+      "command": "FitnessIntelligenceSnapshotService",
+      "bytes": 6637568,
+      "cpu": 0
+    },
+    {
+      "pid": 99371,
+      "command": "AppIntentsLiveEntityService",
+      "bytes": 6621184,
+      "cpu": 0
+    },
+    {
+      "pid": 99158,
+      "command": "lsd",
+      "bytes": 6588416,
+      "cpu": 0
+    },
+    {
+      "pid": 99373,
+      "command": "localspeechrecognition",
+      "bytes": 6555648,
+      "cpu": 0
+    },
+    {
+      "pid": 99316,
+      "command": "biomesyncd",
+      "bytes": 6539264,
+      "cpu": 0
+    },
+    {
+      "pid": 99259,
+      "command": "siriinferenced",
+      "bytes": 6440960,
+      "cpu": 0
+    },
+    {
+      "pid": 99123,
+      "command": "CoreSimulatorBridge",
+      "bytes": 6391808,
+      "cpu": 0
+    },
+    {
+      "pid": 99891,
+      "command": "FitnessIntelligenceGLPService",
+      "bytes": 6326272,
+      "cpu": 0
+    },
+    {
+      "pid": 99155,
+      "command": "containermanagerd",
+      "bytes": 6293504,
+      "cpu": 0
+    },
+    {
+      "pid": 99159,
+      "command": "pasted",
+      "bytes": 6293504,
+      "cpu": 0
+    },
+    {
+      "pid": 99208,
+      "command": "adprivacyd",
+      "bytes": 6277120,
+      "cpu": 0.1
+    },
+    {
+      "pid": 99211,
+      "command": "avatarsd",
+      "bytes": 6211584,
+      "cpu": 0
+    },
+    {
+      "pid": 99292,
+      "command": "com.apple.FaceTime.FTConversationService",
+      "bytes": 6211584,
+      "cpu": 0
+    },
+    {
+      "pid": 99196,
+      "command": "cdpd",
+      "bytes": 6178816,
+      "cpu": 0
+    },
+    {
+      "pid": 99217,
+      "command": "ind",
+      "bytes": 6162432,
+      "cpu": 0
+    },
+    {
+      "pid": 99220,
+      "command": "dataaccessd",
+      "bytes": 6096896,
+      "cpu": 0
+    },
+    {
+      "pid": 99201,
+      "command": "assistant_cdmd",
+      "bytes": 6080512,
+      "cpu": 0
+    },
+    {
+      "pid": 99304,
+      "command": "com.apple.CallKit.CallDirectoryMaintenance",
+      "bytes": 6031360,
+      "cpu": 0
+    },
+    {
+      "pid": 99130,
+      "command": "deviceconfigurationd",
+      "bytes": 5982208,
+      "cpu": 0
+    },
+    {
+      "pid": 99128,
+      "command": "amsaccountsd",
+      "bytes": 5801984,
+      "cpu": 0
+    },
+    {
+      "pid": 99249,
+      "command": "localizationswitcherd",
+      "bytes": 5736448,
+      "cpu": 0
+    },
+    {
+      "pid": 99510,
+      "command": "installcoordinationd",
+      "bytes": 5736448,
+      "cpu": 0
+    },
+    {
+      "pid": 99186,
+      "command": "systemstatusd",
+      "bytes": 5720064,
+      "cpu": 0
+    },
+    {
+      "pid": 99612,
+      "command": "SetStoreUpdateService",
+      "bytes": 5670912,
+      "cpu": 0
+    },
+    {
+      "pid": 99414,
+      "command": "SetStoreUpdateService",
+      "bytes": 5654528,
+      "cpu": 0
+    },
+    {
+      "pid": 99752,
+      "command": "SetStoreUpdateService",
+      "bytes": 5638144,
+      "cpu": 0
+    },
+    {
+      "pid": 99097,
+      "command": "peopled",
+      "bytes": 5457920,
+      "cpu": 0
+    },
+    {
+      "pid": 99129,
+      "command": "configd_sim",
+      "bytes": 5457920,
+      "cpu": 0
+    },
+    {
+      "pid": 99202,
+      "command": "featureaccessd",
+      "bytes": 5392384,
+      "cpu": 0
+    },
+    {
+      "pid": 99154,
+      "command": "containermanagerd_system",
+      "bytes": 5310464,
+      "cpu": 0
+    },
+    {
+      "pid": 99239,
+      "command": "followupd",
+      "bytes": 5277696,
+      "cpu": 0
+    },
+    {
+      "pid": 99150,
+      "command": "cfprefsd",
+      "bytes": 5244928,
+      "cpu": 0.3
+    },
+    {
+      "pid": 99277,
+      "command": "countryd",
+      "bytes": 5244928,
+      "cpu": 0
+    },
+    {
+      "pid": 99776,
+      "command": "HostInferenceProviderService",
+      "bytes": 5228544,
+      "cpu": 0
+    },
+    {
+      "pid": 99378,
+      "command": "devicecheckd",
+      "bytes": 5130240,
+      "cpu": 0
+    },
+    {
+      "pid": 99223,
+      "command": "fontservicesd",
+      "bytes": 5097472,
+      "cpu": 0
+    },
+    {
+      "pid": 99358,
+      "command": "clipserviced",
+      "bytes": 5081088,
+      "cpu": 0
+    },
+    {
+      "pid": 99536,
+      "command": "installd",
+      "bytes": 5031936,
+      "cpu": 0
+    },
+    {
+      "pid": 99213,
+      "command": "assetsubscriptiond",
+      "bytes": 4966400,
+      "cpu": 0.2
+    },
+    {
+      "pid": 99279,
+      "command": "siriknowledged",
+      "bytes": 4900864,
+      "cpu": 0
+    },
+    {
+      "pid": 99168,
+      "command": "com.apple.datamigrator",
+      "bytes": 4786176,
+      "cpu": 0
+    },
+    {
+      "pid": 99193,
+      "command": "STExtractionService",
+      "bytes": 4769792,
+      "cpu": 0
+    },
+    {
+      "pid": 99521,
+      "command": "com.apple.MobileInstallationHelperService",
+      "bytes": 4737024,
+      "cpu": 0
+    },
+    {
+      "pid": 99539,
+      "command": "UserFontManager",
+      "bytes": 4687872,
+      "cpu": 0
+    },
+    {
+      "pid": 99104,
+      "command": "ids_simd",
+      "bytes": 4655104,
+      "cpu": 0
+    },
+    {
+      "pid": 99207,
+      "command": "budd",
+      "bytes": 4622336,
+      "cpu": 0
+    },
+    {
+      "pid": 99121,
+      "command": "distnoted",
+      "bytes": 4491264,
+      "cpu": 0
+    },
+    {
+      "pid": 99320,
+      "command": "logd_helper",
+      "bytes": 3966976,
+      "cpu": 0
+    },
+    {
+      "pid": 99131,
+      "command": "notifyd",
+      "bytes": 3851264,
+      "cpu": 0.3
+    },
+    {
+      "pid": 332,
+      "command": "ShortcutsWidgetExtension",
+      "bytes": 3393536,
+      "cpu": 93.3
+    },
+    {
+      "pid": 99832,
+      "command": "healthappd",
+      "bytes": 2672640,
+      "cpu": 0.3
+    },
+    {
+      "pid": 99111,
+      "command": "syslogd",
+      "bytes": 2458624,
+      "cpu": 0
+    },
+    {
+      "pid": 287,
+      "command": "NewsToday2",
+      "bytes": 2377728,
+      "cpu": 41.3
+    },
+    {
+      "pid": 327,
+      "command": "CalendarWidgetExtension",
+      "bytes": 2361344,
+      "cpu": 41.8
+    },
+    {
+      "pid": 448,
+      "command": "PassbookLockedWidgetsExtension",
+      "bytes": 2263040,
+      "cpu": 72.2
+    },
+    {
+      "pid": 99143,
+      "command": "aslmanager",
+      "bytes": 2049024,
+      "cpu": 0
+    },
+    {
+      "pid": 99126,
+      "command": "revisiond",
+      "bytes": 1590272,
+      "cpu": 0.3
+    },
+    {
+      "pid": 99118,
+      "command": "nanoprefsyncd",
+      "bytes": 475136,
+      "cpu": 0
+    },
+    {
+      "pid": 99106,
+      "command": "parsecd",
+      "bytes": 180224,
+      "cpu": 0
+    },
+    {
+      "pid": 99108,
+      "command": "fileindexerd",
+      "bytes": 180224,
+      "cpu": 0
+    },
+    {
+      "pid": 99113,
+      "command": "wcd",
+      "bytes": 180224,
+      "cpu": 0
+    },
+    {
+      "pid": 99125,
+      "command": "remindd",
+      "bytes": 180224,
+      "cpu": 0
+    }
+  ],
+  "totalBytes": 2119362560
+}

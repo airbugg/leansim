@@ -1,0 +1,15 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+Apple M4
+10
+17179869184
+Xcode 27.2
+Build version 27B52
+runtime com.apple.CoreSimulator.SimRuntime.iOS-27-2, device com.apple.CoreSimulator.SimDeviceType.iPhone-17
+hyperfine 2.0.0
+simslim dev
+5c2af897ca38de1e51cb84bd5cf71724e698f2d8b82c1057dcbdfadb898c00bc
+2026-12-21T07:03:30Z
+ 9:03  up 7 days, 18:04, 1 user, load averages: 45.19 14.99 8.85
+vm.swapusage: total = 7168.00M  used = 6636.12M  free = 531.88M  (encrypted)

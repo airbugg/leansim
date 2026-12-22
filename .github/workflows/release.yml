@@ -1,0 +1,86 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  build:
+    if: github.event.deleted == false
+    runs-on: macos-latest
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check tag against the workspace version
+        shell: bash
+        run: |
+          # leansim-cli inherits workspace.package.version.
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "leansim-cli") | .version')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected v$version, got $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+      - run: rustup component add clippy rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --locked --all-targets -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo build --release --locked -p leansim-cli --target aarch64-apple-darwin
+      - run: cargo build --release --locked -p leansim-cli --target x86_64-apple-darwin
+      - name: Assemble and verify the universal executable
+        shell: bash
+        run: |
+          mkdir target/universal
+          cp NOTICE target/universal/
+          cd target/universal
+          lipo -create ../aarch64-apple-darwin/release/leansim ../x86_64-apple-darwin/release/leansim -output leansim
+          # TODO: Developer ID signing and notarization require the owner's certificate.
+          codesign --force -s - leansim
+          codesign --verify --strict --all-architectures leansim
+          archs=$(lipo -archs leansim)
+          echo "$archs"
+          [[ "$archs" == "arm64 x86_64" || "$archs" == "x86_64 arm64" ]]
+          version=$(./leansim version)
+          echo "$version"
+          [[ "$version" == *"build ${GITHUB_REF_NAME#v} (commit $(git rev-parse HEAD))" ]]
+          shasum -a 256 leansim > leansim.sha256
+          shasum -c leansim.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: leansim-${{ github.run_attempt }}
+          path: target/universal/
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Create a new draft only
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Include unpublished drafts. A lookup failure must also stop the release.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -es --arg tag "$GITHUB_REF_NAME" 'length > 0 and all(.[][]; .tag_name != $tag)' ||
+            { echo "Release already exists or lookup failed" >&2; exit 1; }
+          gh release create "$GITHUB_REF_NAME" leansim leansim.sha256 \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "leansim $GITHUB_REF_NAME" --notes-file NOTICE

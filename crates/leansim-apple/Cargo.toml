@@ -1,0 +1,16 @@
+[package]
+name = "leansim-apple"
+description = "Apple simulator backend: device sets, simctl, launchd state, host-side memory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+leansim-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+plist.workspace = true
+libc.workspace = true
+leansim-host.workspace = true
