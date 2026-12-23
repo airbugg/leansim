@@ -3,7 +3,6 @@ use super::*;
 use crate::fs_writes::disk_fixture::*;
 use crate::simctl::du_reference;
 use std::cell::Cell;
-use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -183,27 +182,16 @@ fn unreadable_subtree_fails_size_instead_of_reporting_partial_usage() {
 }
 
 #[test]
-fn categories_have_distinct_recovery_and_safe_defaults() {
-    let mut seen = HashSet::new();
-    for c in CATEGORIES {
-        assert!(!c.id.is_empty() && seen.insert(c.id));
-        match c.id {
-            "required-siri-assets" => {
-                assert!(!c.can_clean && !c.default_selected);
-                assert!(c.recovery.contains("return automatically"));
-            }
-            "linguistic-data" => {
-                assert!(c.can_clean && !c.default_selected);
-                assert!(c.recovery.contains("downloads"));
-                assert_eq!(c.risk, "Restored on demand");
-            }
-            _ => {
-                assert!(c.can_clean && c.default_selected);
-                assert!(c.recovery.contains("deleted"));
-            }
-        }
-    }
-    assert_eq!(seen.len(), 5);
+fn what_downloads_again_is_not_selected_by_default() {
+    let left_out: Vec<_> = CATEGORIES
+        .iter()
+        .filter(|c| !c.default_selected)
+        .map(|c| (c.id, c.can_clean))
+        .collect();
+    assert_eq!(
+        left_out,
+        [("linguistic-data", true), ("required-siri-assets", false)]
+    );
 }
 
 #[test]

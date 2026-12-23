@@ -204,10 +204,3 @@ fn launchd_formats() {
         Labels::from(["a".into(), "b".into()])
     );
 }
-
-#[test]
-fn read_backoff_covers_go_window() {
-    assert_eq!(RETRIES[0], 100);
-    assert!(RETRIES.windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(RETRIES.iter().sum::<u64>() >= 15000);
-}

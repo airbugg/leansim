@@ -87,11 +87,8 @@ mod tests {
     }
 
     #[test]
-    fn own_listener_when_tcp_is_available() {
-        let listener = match std::net::TcpListener::bind(("127.0.0.1", 0)) {
-            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return,
-            result => result.unwrap(),
-        };
+    fn own_listener_is_found_until_it_closes() {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let addr = listener.local_addr().unwrap();
         let pid = std::process::id() as i32;
         assert!(tcp(pid).unwrap().contains(&addr));

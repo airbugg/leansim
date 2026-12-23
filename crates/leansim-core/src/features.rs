@@ -66,7 +66,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unknown_feature_fails() {
+    fn only_known_features_resolve() {
+        let known = &catalog().features[0].id;
+        let found = resolve_features(std::slice::from_ref(known)).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(&found[0].id, known);
         assert!(
             resolve_features(&["nope".into()])
                 .unwrap_err()

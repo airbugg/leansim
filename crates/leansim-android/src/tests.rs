@@ -423,11 +423,8 @@ fn transport_id_and_two_emulators_with_phone() {
 }
 
 #[test]
-fn tcp_server_when_listener_permitted() {
-    let listener = match TcpListener::bind(("127.0.0.1", 0)) {
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return,
-        r => r.unwrap(),
-    };
+fn measures_over_tcp() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let addr = listener.local_addr().unwrap();
     let mut f = Fixture::new();
     f.launch_fake("two", 5556);
@@ -685,15 +682,16 @@ fn snapshots_separate_unreadable_metadata_from_hardware_differences() {
 fn interruption_during_measurement_returns_no_partial_result() {
     const CHILD: &str = "LEANSIM_TEST_ANDROID_INTERRUPT";
     if std::env::var_os(CHILD).is_none() {
-        let status = Command::new(std::env::current_exe().unwrap())
+        let child = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
                 "tests::interruption_during_measurement_returns_no_partial_result",
             ])
             .env(CHILD, "1")
-            .status()
+            .output()
             .unwrap();
-        assert!(status.success());
+        assert!(child.status.success());
+        assert!(String::from_utf8_lossy(&child.stdout).contains("1 passed"));
         return;
     }
     let mut f = Fixture::new();

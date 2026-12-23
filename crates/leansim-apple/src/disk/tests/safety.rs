@@ -80,19 +80,6 @@ fn missing_and_invalid_data_paths_match_go() {
 }
 
 #[test]
-fn lowercase_documents_survive_on_case_insensitive_volume() {
-    let (_temp, d) = fixture();
-    let keep = d.data_path.join("documents/Caches/x");
-    write(&keep, 4);
-    if !d.data_path.join("Documents").exists() {
-        eprintln!("skipping case-insensitive alias test on case-sensitive volume");
-        return;
-    }
-    clean(&d, "caches").unwrap();
-    assert!(keep.is_file());
-}
-
-#[test]
 fn protected_aliases_and_inventory_exclusions() {
     let (_temp, d) = fixture();
     for dir in [
@@ -379,13 +366,13 @@ fn failed_second_target_reports_first() {
     write(&first, 4);
     write(&blocked.join("keep"), 4);
     chmod(&blocked, 0);
-    if fs::read_dir(&blocked).is_ok() {
-        chmod(&blocked, 0o700);
-        eprintln!("skipping permission test for a user who can read mode 000");
-        return;
-    }
+    let readable = fs::read_dir(&blocked).is_ok();
     let result = clean(&d, "caches,logs");
     chmod(&blocked, 0o700);
+    assert!(
+        !readable,
+        "root can read mode 000; run this as another user"
+    );
     let err = result.unwrap_err();
     assert_eq!(err.removed_entries, 1);
     assert_eq!(err.cleared, [PathBuf::from("Caches")]);

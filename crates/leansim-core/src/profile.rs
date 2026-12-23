@@ -378,7 +378,12 @@ mod tests {
 
     #[test]
     fn full_profile_disables_every_slimmable_label() {
-        assert_eq!(&Profile::default().desired(), catalog().slimmable());
+        let every: BTreeSet<String> = catalog()
+            .categories
+            .iter()
+            .flat_map(|c| c.labels.clone())
+            .collect();
+        assert_eq!(Profile::default().desired(), every);
     }
 
     #[test]
@@ -389,8 +394,9 @@ mod tests {
             ..Default::default()
         };
         let desired = p.desired();
-        for l in &c.category("icloud").unwrap().labels {
-            assert!(!desired.contains(l), "{l} should stay enabled");
+        let kept = &c.category("icloud").unwrap().labels;
+        for l in c.categories.iter().flat_map(|cat| &cat.labels) {
+            assert_eq!(desired.contains(l), !kept.contains(l), "{l}");
         }
     }
 
@@ -435,6 +441,9 @@ mod tests {
     fn delta_is_empty_at_profile() {
         let desired = Profile::default().desired();
         assert!(delta(&desired, &desired).is_empty());
+        let none = BTreeSet::new();
+        assert!(!delta(&none, &desired).is_empty());
+        assert!(!delta(&desired, &none).is_empty());
     }
 
     #[test]
@@ -484,6 +493,8 @@ mod tests {
         assert!(sp.keep.is_empty());
         let sp = SlimProfile::parse("p", r#"{"except":[null,"search"],"name":null}"#).unwrap();
         assert_eq!(sp.resolve("p").unwrap().except_categories, set(&["search"]));
+        let sp = SlimProfile::parse("p", r#"{"name":"ci","description":"runs"}"#).unwrap();
+        assert_eq!((sp.name.as_str(), sp.description.as_str()), ("ci", "runs"));
         assert_eq!(
             SlimProfile::parse("p", r#"{"except":"search"}"#),
             Err(ProfileError::Parse {
@@ -502,7 +513,8 @@ mod tests {
 
     #[test]
     fn empty_profile_path_is_absent() {
-        assert!(build_profile(Some(Path::new("")), "search", "").is_ok());
+        let p = build_profile(Some(Path::new("")), "search", "").unwrap();
+        assert_eq!(p.except_categories, set(&["search"]));
     }
 
     #[test]
@@ -518,11 +530,33 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::disallowed_methods, reason = "its own temporary file")]
+    fn profile_file_is_applied() {
+        let file = std::env::temp_dir().join(format!("leansim-profile-{}", std::process::id()));
+        std::fs::write(
+            &file,
+            r#"{"name":"ci","description":"runs","except":["search"],"keep":["com.apple.apsd"]}"#,
+        )
+        .unwrap();
+        let loaded = build_profile(Some(&file), "", "");
+        std::fs::remove_file(&file).unwrap();
+        let p = loaded.unwrap();
+        assert_eq!(p.except_categories, set(&["search"]));
+        assert_eq!(p.keep, set(&["com.apple.apsd"]));
+        assert!(matches!(
+            build_profile(Some(&file), "", ""),
+            Err(ProfileError::Read { .. })
+        ));
+    }
+
+    #[test]
     fn build_profile_rules() {
-        assert_eq!(
-            build_profile(Some(Path::new("x.json")), "search", ""),
-            Err(ProfileError::ProfileWithFlags)
-        );
+        for (except, keep) in [("search", ""), ("", "com.apple.apsd")] {
+            assert_eq!(
+                build_profile(Some(Path::new("x.json")), except, keep),
+                Err(ProfileError::ProfileWithFlags)
+            );
+        }
         assert_eq!(
             build_profile(None, "nope", ""),
             Err(ProfileError::UnknownCategory("nope".into()))
@@ -538,6 +572,7 @@ mod tests {
         assert_eq!(profile_file_name("  "), "profile.json");
         assert_eq!(profile_file_name("dev.json"), "dev.json");
         assert_eq!(profile_file_name("--"), "profile.json");
+        assert_eq!(profile_file_name("my_app v1.2"), "my_app-v1.2.json");
         assert_eq!(profile_file_name("İOS"), "ios.json");
     }
 

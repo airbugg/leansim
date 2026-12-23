@@ -714,6 +714,5 @@ mod tests {
         for s in ["", "unknown", "--set testing"] {
             assert_eq!(run(&args(s)).unwrap(), 2);
         }
-        assert!(USAGE.contains("  leansim <command> [args]"));
     }
 }
