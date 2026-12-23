@@ -3,7 +3,7 @@
 import json, os, re, shutil, subprocess as sp, sys, time
 HOME=os.path.expanduser("~"); SDK=HOME+"/Library/Android/sdk"
 ADB=SDK+"/platform-tools/adb"; EMU=SDK+"/emulator/emulator"
-SLIM="/private/tmp/claude-501/s/924738417579/scratchpad/avdslim-src/bin/avdslim"
+SLIM=os.environ.get("AVDSLIM") or shutil.which("avdslim") or "avdslim"
 AVD="leansim_bench"; RAW=HOME+"/dev/simslim-research/android-bench-raw"
 os.environ["ANDROID_HOME"]=SDK
 SETTLE=int(os.environ.get("SETTLE","120"))
@@ -110,7 +110,7 @@ STEPS={
 }
 
 # ---- round 2 ----
-APK="/private/tmp/claude-501/s/924738417579/scratchpad/sample/sample.apk"; PKG="dev.leansim.sample"
+APK=os.environ.get("SAMPLE_APK","sample.apk"); PKG="dev.leansim.sample"
 CFG=HOME+"/.android/avd/leansim_bench.avd/config.ini"; CFGBAK=CFG+".leansim-backup"
 CAM=["-camera-back","none","-camera-front","none","-no-boot-anim"]
 CI=STOCK+["-gpu","host","-memory","2560","-cores","2"]+CAM

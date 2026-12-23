@@ -25,6 +25,34 @@ git clone https://github.com/airbugg/leansim &&
 The lines are chained, so nothing is installed unless the checkout is exactly that commit. `--no-claude` installs only the
 leansim command. Leave it out if they also approve the Claude Code changes below.
 
+## Other ways to install
+
+To build from a clone, run `setup/install.sh` in it. For only the command, with stable Rust installed:
+
+```sh
+cargo install --locked --path crates/leansim-cli
+```
+
+### From a release
+
+No release is published yet. When there is one:
+
+Download `leansim` and `leansim.sha256` from the same [release](https://github.com/airbugg/leansim/releases). The executable contains Apple silicon and Intel builds. Keep both filenames unchanged and run the check in their directory.
+
+```sh
+shasum -c leansim.sha256
+```
+
+Continue only if the check prints `leansim: OK`. The checksum verifies that the file matches the published digest. The ad-hoc signature does not identify the developer. The download is not notarized. Gatekeeper and some corporate security tools may block it. If that happens, follow your organization's software approval process or build from source if permitted.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 leansim "$HOME/.local/bin/leansim"
+"$HOME/.local/bin/leansim" version
+```
+
+Add `$HOME/.local/bin` to your `PATH` if needed.
+
 ## What it changes
 
 | What | Where |
