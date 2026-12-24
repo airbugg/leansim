@@ -3,6 +3,8 @@
 
   tools/check.py              every check, as needed before a merge
   tools/check.py --quick      the checks that a branch push needs: those whose files differ from main
+  tools/check.py --no-simulators   every check that boots no simulator. On a shared Mac, run this first with
+                              `leansim queue run --sims 0`. Then the full run has only the simulator checks left.
   tools/check.py --hooks      set up git: a commit needs the instant checks, a push the quick ones, main and tags all
   tools/check.py --list       what has passed for the current commit
   tools/check.py --merge 29   merge that pull request, if its exact commit has passed everything
@@ -104,7 +106,7 @@ def tail(log, lines=40):
     return "\n".join(log.read_text(errors="replace").splitlines()[-lines:])
 
 
-def run(stage):
+def run(stage, simulators_too=True):
     """Runs what hasn't passed for HEAD, one check at a time in each lane. Returns whether all have passed."""
     if git("status", "--porcelain"):
         sys.exit("Commit or stash first: a pass is stored for committed files only.")
@@ -141,14 +143,18 @@ def run(stage):
     for check in missing(commit, stage):
         lanes.setdefault(check.get("lane", check["name"]), []).append(check)
     alone = lanes.pop("alone", [])
+    later = [] if simulators_too else [c["name"] for c in alone]
     with concurrent.futures.ThreadPoolExecutor(max(len(lanes), 1)) as pool:
         list(pool.map(lane, lanes.values()))
     # Last, because the others would disturb what these measure.
-    lane(alone)
+    if not later:
+        lane(alone)
     left_out = [f"{c['name']} (needs {lacking(c)})" for c in CHECKS if lacking(c)]
     if stage != "merge" and left_out:
         print(f"Not run on this machine: {', '.join(left_out)}.")
-    if not failed:
+    if later:
+        print(f"Still to run, on simulators: {', '.join(later)}.")
+    elif not failed:
         print("Everything has passed." if stage == "merge" else "Everything that this push needs has passed.")
     return not failed
 
@@ -182,8 +188,13 @@ def install_hooks():
     if subprocess.run(["git", "-C", str(ROOT), "config", "--local", "core.hooksPath"], capture_output=True,
                       text=True).stdout.strip() == ".githooks":
         git("config", "--local", "--unset", "core.hooksPath")
+    folder = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks"))
+    # With a global core.hooksPath this folder serves every repository of this person.
+    if Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).resolve() not in folder.resolve().parents:
+        print(f"No git hooks added, because {folder} is not only this clone's. Run tools/check.py before you push.")
+        return
     for name in ("pre-commit", "pre-push"):
-        hook = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks")) / name
+        hook = folder / name
         text = hook.read_text() if hook.exists() else "#!/bin/sh\n"
         if MARK in text:
             continue
@@ -257,7 +268,7 @@ def stop():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
-    for flag in ("--quick", "--hooks", "--list"):
+    for flag in ("--quick", "--no-simulators", "--hooks", "--list"):
         mode.add_argument(flag, action="store_true")
     for flag in ("--pre-commit", "--pre-push", "--edited", "--stop"):
         mode.add_argument(flag, action="store_true", help=argparse.SUPPRESS)
@@ -282,7 +293,7 @@ def main():
     elif args.quick:
         sys.exit(not run("push"))
     else:
-        sys.exit(not run("merge"))
+        sys.exit(not run("merge", not args.no_simulators))
 
 
 if __name__ == "__main__":

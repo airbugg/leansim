@@ -34,8 +34,10 @@ main() {
   trap '[ -z "$src" ] || rm -rf "$src"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM HUP
-  src=$(mktemp -d /tmp/leansim-install.XXXXXX)
-  echo "Fetching leansim from $repo"
+  # Not in /tmp: Cargo also reads settings from the folders above, and there every account could leave some.
+  tmp=$(getconf DARWIN_USER_TEMP_DIR)
+  src=$(mktemp -d "${tmp%/}/leansim-install.XXXXXX")
+  echo "Fetching the source from $repo"
   git init -q "$src"
   git -C "$src" fetch -q --depth 1 -- "$repo" refs/heads/main
   git -C "$src" -c advice.detachedHead=false checkout -q --detach FETCH_HEAD

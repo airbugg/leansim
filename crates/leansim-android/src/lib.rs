@@ -1,16 +1,23 @@
-//! Read-only Android emulator inventory, diagnostics and measurement.
+//! Android emulator inventory, diagnostics, measurement, launches and guest slimming.
 // clippy.toml bans file writes; test fixtures may write freely.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 mod adb;
 mod discovery;
 mod doctor;
 mod ini;
+mod launch;
+pub mod pool;
 mod profiles;
+mod slim;
 
 pub use adb::Guest;
 pub use discovery::{Avd, Instance};
 pub use doctor::{Diagnosis, Doctor, Snapshot};
+pub use launch::{StartOptions, Started, Stopped, start, stop};
 pub use profiles::{Profile, host_arch, profiles};
+pub use slim::{
+    CATEGORIES, Category, Journal, Package, Phase, SlimAction, SlimOptions, SlimReport, slim,
+};
 
 use discovery::Paths;
 use leansim_host::proc;
@@ -42,6 +49,21 @@ fn select(avds: &[Avd], target: &str) -> io::Result<(usize, Option<usize>)> {
     }
 }
 
+fn running<'a>(avds: &'a [Avd], target: &str) -> io::Result<(&'a Avd, &'a Instance)> {
+    let (i, j) = select(avds, target)?;
+    let avd = &avds[i];
+    match (j, avd.running.as_slice()) {
+        (Some(j), all) => Ok((avd, &all[j])),
+        (_, [one]) => Ok((avd, one)),
+        (_, []) => Err(io::Error::other(
+            "no verified running emulator for this AVD",
+        )),
+        _ => Err(io::Error::other(
+            "multiple running instances, specify a serial",
+        )),
+    }
+}
+
 #[derive(Serialize)]
 pub struct Measurement {
     pub avd: String,
@@ -70,22 +92,7 @@ impl Paths {
         connect: impl FnMut(SocketAddr, Duration) -> io::Result<S>,
     ) -> io::Result<Measurement> {
         let avds = self.discover()?;
-        let (i, j) = select(&avds, target)?;
-        let avd = &avds[i];
-        let inst = match (j, avd.running.as_slice()) {
-            (Some(j), all) => &all[j],
-            (_, [one]) => one,
-            (_, []) => {
-                return Err(io::Error::other(
-                    "no verified running emulator for this AVD",
-                ));
-            }
-            _ => {
-                return Err(io::Error::other(
-                    "multiple running instances, specify a serial",
-                ));
-            }
-        };
+        let (avd, inst) = running(&avds, target)?;
         let pid = inst.pid;
         let before = proc::usage(pid)?;
         let cpu_percent = proc::cpu(pid)?;

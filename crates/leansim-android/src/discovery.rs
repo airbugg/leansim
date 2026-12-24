@@ -4,7 +4,6 @@ use serde::Serialize;
 use std::{
     collections::{BTreeMap, HashSet},
     env, fs, io,
-    net::{Ipv4Addr, SocketAddr},
     os::{
         fd::{AsRawFd, FromRawFd},
         unix::{
@@ -16,6 +15,9 @@ use std::{
     time::UNIX_EPOCH,
 };
 
+#[cfg(any(test, target_os = "macos"))]
+use std::net::{Ipv4Addr, SocketAddr};
+
 pub(crate) struct Paths {
     pub sdk: Option<PathBuf>,
     pub roots: Vec<PathBuf>,
@@ -26,6 +28,10 @@ pub(crate) struct Paths {
 
 impl Paths {
     pub fn local() -> io::Result<Self> {
+        // No live operations without process and listener verification.
+        if cfg!(target_os = "linux") {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
         let home = leansim_host::account_home()
             .filter(|p| p.is_absolute())
             .ok_or_else(|| io::Error::other("home directory unavailable"))?;
@@ -72,6 +78,8 @@ pub struct Instance {
     pub version: Option<String>,
     pub build: Option<String>,
     pub engine: Option<String>,
+    #[serde(skip)]
+    pub(crate) non_classic: bool,
     #[serde(skip)]
     pub(crate) start: (u64, u64),
     #[serde(skip)]
@@ -170,7 +178,10 @@ fn avd(path: &Path) -> Option<Avd> {
 
 fn qemu(sdk: &Path, pid: i32) -> Option<((u64, u64), PathBuf)> {
     let start = proc::start_time(pid).ok()?;
+    #[cfg(target_os = "macos")]
     let mut buf = [0; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    #[cfg(target_os = "linux")]
+    let mut buf = [0; 4096];
     let exe = Path::new(std::ffi::OsStr::from_bytes(proc::path(pid, &mut buf).ok()?));
     let rel = exe.strip_prefix(sdk.join("emulator/qemu")).ok()?;
     let name = rel.file_name()?.to_str()?.strip_prefix("qemu-system-")?;
@@ -182,9 +193,13 @@ fn qemu(sdk: &Path, pid: i32) -> Option<((u64, u64), PathBuf)> {
 
 impl Paths {
     fn registration_dir(&self) -> Option<fs::File> {
+        #[cfg(target_os = "macos")]
+        let nofollow = libc::O_NOFOLLOW_ANY;
+        #[cfg(target_os = "linux")]
+        let nofollow = libc::O_NOFOLLOW;
         let dir = fs::OpenOptions::new()
             .read(true)
-            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW_ANY)
+            .custom_flags(libc::O_DIRECTORY | nofollow)
             .open(&self.registration)
             .ok()?;
         let meta = dir.metadata().ok()?;
@@ -196,7 +211,15 @@ impl Paths {
         if let Some(sockets) = self.sockets.get(&pid) {
             return owns_pair(sockets, console);
         }
-        leansim_host::listeners::tcp(pid).is_ok_and(|s| owns_pair(&s, console))
+        #[cfg(target_os = "macos")]
+        {
+            leansim_host::listeners::tcp(pid).is_ok_and(|s| owns_pair(&s, console))
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = (pid, console);
+            false
+        }
     }
 
     fn registered(&self, dir: &fs::File, pid: i32) -> Option<(PathBuf, String, Instance)> {
@@ -257,6 +280,7 @@ impl Paths {
             path,
             ini::text(&reg, "avd.id")?,
             Instance {
+                non_classic: reg.get("emulator.engine").is_some_and(|s| s != "classic"),
                 engine: ini::text(&reg, "emulator.engine")
                     .filter(|s| matches!(s.as_str(), "classic" | "next-gen")),
                 pid,
@@ -323,6 +347,7 @@ impl Paths {
 
 // adb discovers local emulators on IPv4 localhost. An IPv6-only listener
 // does not prove ownership of a port on 127.0.0.1.
+#[cfg(any(test, target_os = "macos"))]
 fn owns_pair(sockets: &[SocketAddr], console: u16) -> bool {
     [console, console + 1]
         .into_iter()

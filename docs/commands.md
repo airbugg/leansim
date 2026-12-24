@@ -19,7 +19,14 @@ Start with `leansim list` to find the exact simulator UDID. Use `leansim profile
 | `size <udid>` | Report allocated disk space. |
 | `disk-categories`, `disk-plan <udid>` | Review cleanup categories and measure reclaimable space. |
 | `disk-clean <udid>` | Permanently delete selected data with `--categories` and `--confirm`. |
-| `android list`, `android profiles --api <level>`, `android measure <serial>`, `android doctor` | List and measure Android emulators, print launch settings and find slow ones. They change nothing. |
+| `restore [<udid>...]` | Make simulators slim again after a macOS update. Boots none. |
+| `pool up <udid> --name <name> -n <count>` | Make slim copies of a shut-down simulator and boot them. Run it again to change the count. |
+| `pool status <name>`, `pool reset <name> [udid]`, `pool down <name>` | Show the copies, replace them with fresh ones, or delete them. |
+| `pool args <name> --for detox\|xcodebuild` | Print what to pass to the test runner. See [Pools](pools.md). |
+| `queue run`, `queue submit`, `queue status`, `queue cancel`, `queue first` | Run a job when the Mac has room for it, and see what waits. See [the queue](design/queue.md). |
+| `queue acquire`, `queue renew`, `queue grow`, `queue release` | Hold places in the queue for work that no single command runs. |
+| `build -- <command>` | Run a build command with one shared Xcode cache. See [Faster builds](builds.md). |
+| `android …` | List, measure, start and slim Android emulators, or run several. See [Android emulators](android.md). |
 | `clone <udid> <name>`, `repair-clone <source-udid> <clone-udid>` | Clone a simulator or repair references to the source in an existing clone. |
 | `rename <udid> <name>` | Rename a simulator. |
 | `boot <udid>`, `shutdown <udid>` | Boot or shut down one simulator. |

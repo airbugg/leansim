@@ -11,6 +11,7 @@ use std::{
 };
 
 mod clone;
+pub mod pool;
 #[cfg(test)]
 mod tests;
 
@@ -84,7 +85,7 @@ impl<'a> Manager<'a> {
     fn find(&self, op: &Operation, id: &str) -> Result<Device> {
         Ok(op.confirm(&self.candidate(id)?)?.0)
     }
-    fn operation(&self, budget: Duration) -> Operation<'_> {
+    fn operation(&self, budget: Duration) -> Operation<'a> {
         Operation {
             sets: self.sets.clone(),
             pins: Default::default(),
@@ -93,6 +94,7 @@ impl<'a> Manager<'a> {
             deadline: Instant::now() + budget,
             store_root: self.simctl.store_root(),
             audit: clone::audit,
+            same_name: false,
         }
     }
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
@@ -136,6 +138,8 @@ struct Operation<'a> {
     deadline: Instant,
     store_root: &'a Path,
     audit: fn(&crate::fs_writes::clone::Paths, Instant) -> Result<()>,
+    /// Also stop when the simulator was renamed since the operation looked it up.
+    same_name: bool,
 }
 
 impl Operation<'_> {
@@ -208,6 +212,13 @@ impl Operation<'_> {
         let current = list.find(&d.set, &d.udid)?;
         if current.runtime_id != d.runtime_id {
             return Err(Error::NoSuchDevice(d.udid.clone()));
+        }
+        if self.same_name && current.name != d.name {
+            return Err(Error::Other(format!(
+                "left {} alone: its name is now {}",
+                d.udid,
+                quote(&current.name)
+            )));
         }
         self.sets.check_path(&current)?;
         self.pin(&current, false)?;

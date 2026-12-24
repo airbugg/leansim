@@ -120,6 +120,13 @@ pub enum LaunchdCommand {
     },
     Boot(Target),
     Shutdown(Target),
+    /// Make simulators slim again after a macOS update
+    Restore {
+        #[arg(value_name = "UDID")]
+        args: Vec<String>,
+        #[arg(long, require_equals = true, num_args = 0..=1, value_parser = boolean)]
+        json: bool,
+    },
     On {
         #[arg(value_name = "UDID")]
         args: Vec<String>,
@@ -146,6 +153,14 @@ fn status_text(id: &str, st: &leansim_apple::launchd::Status, dropped: bool) -> 
         "{id}: {}/{} managed launchd labels disabled ({})\n",
         st.managed_disabled, st.managed_total, st.verdict
     );
+    if st.lost_services > 0 {
+        writeln!(
+            text,
+            "  leansim switched off {} services that are on again. A macOS update can cause this. Shut the simulator down and run `leansim restore {id}`.",
+            st.lost_services
+        )
+        .unwrap();
+    }
     if st.auto {
         text.push_str("  Services start on demand (`simslim auto`): an installed app that needs a slimmed service starts it.\n");
         writeln!(text, "  Run `leansim on {id}` to switch to plain slim or `leansim off {id}` to restore stock.").unwrap();
@@ -264,7 +279,7 @@ pub fn run(command: LaunchdCommand, ctx: &Context) -> CliResult {
                     warn(&session);
                     eprintln!("Booting {id}...")
                 }
-                session.boot()?;
+                session.boot(&|m| eprintln!("{m}"))?;
                 format!("Booted {id}.")
             };
             if t.json {
@@ -280,6 +295,7 @@ pub fn run(command: LaunchdCommand, ctx: &Context) -> CliResult {
             }
             println!("{msg}");
         }
+        Restore { args, json } => return restore(ctx, &args, json),
         On {
             args,
             profile,
@@ -358,7 +374,101 @@ pub fn run(command: LaunchdCommand, ctx: &Context) -> CliResult {
     Ok(())
 }
 
-fn warn(s: &Session) {
+#[derive(serde::Serialize)]
+struct Restored {
+    udid: String,
+    name: String,
+    services: usize,
+}
+
+#[derive(Default, serde::Serialize)]
+struct Restores {
+    restored: Vec<Restored>,
+    /// Has to be shut down first.
+    running: Vec<Restored>,
+    failed: Vec<Failed>,
+}
+
+#[derive(serde::Serialize)]
+struct Failed {
+    udid: String,
+    name: String,
+    error: String,
+}
+
+fn restore(ctx: &Context, ids: &[String], as_json: bool) -> CliResult {
+    let mut devices = ctx.sets.list(&ctx.simctl)?;
+    if !ids.is_empty() {
+        devices.retain(|d| ids.iter().any(|id| d.udid.eq_ignore_ascii_case(id)));
+    }
+    let mut out = Restores::default();
+    for id in ids {
+        if let Err(e) = ctx.sets.find(&ctx.simctl, id) {
+            devices.retain(|d| !d.udid.eq_ignore_ascii_case(id));
+            out.failed.push(Failed {
+                udid: id.clone(),
+                name: "Simulator".into(),
+                error: e.to_string(),
+            });
+        }
+    }
+    for d in devices {
+        let row = |services| Restored {
+            udid: d.udid.clone(),
+            name: d.name.clone(),
+            services,
+        };
+        let mut one = || -> leansim_apple::Result<()> {
+            let lost = ctx.session(&d)?.lost_services()?;
+            if lost == 0 {
+                return Ok(());
+            }
+            if d.state != "Shutdown" {
+                out.running.push(row(lost));
+                return Ok(());
+            }
+            let s = Session::find_for_mutation(&ctx.simctl, &ctx.sets, &d.udid, ctx.timeouts())?;
+            out.restored.push(row(s.restore_lost()?));
+            Ok(())
+        };
+        if let Err(e) = one() {
+            out.failed.push(Failed {
+                udid: d.udid.clone(),
+                name: d.name.clone(),
+                error: e.to_string(),
+            });
+        }
+        leansim_apple::simctl::check_cancelled()?;
+    }
+    if as_json {
+        json(&out)?;
+    } else {
+        for r in &out.restored {
+            println!(
+                "{} ({}) is slim again: {} services are off from its next boot.",
+                r.name, r.udid, r.services
+            );
+        }
+        for r in &out.running {
+            println!(
+                "{} ({}) is running with {} services on again. Shut it down, then run this again.",
+                r.name, r.udid, r.services
+            );
+        }
+        for f in &out.failed {
+            println!("{} ({}) could not be restored: {}", f.name, f.udid, f.error);
+        }
+        if out.restored.is_empty() && out.running.is_empty() && out.failed.is_empty() {
+            println!("Nothing to restore.");
+        }
+    }
+    if out.running.is_empty() && out.failed.is_empty() {
+        return Ok(());
+    }
+    Err("not every simulator is slim again; see above".into())
+}
+
+pub(super) fn warn(s: &Session) {
     if s.missing_dyld_cache() {
         eprint!("{}", super::dyld_warning(&s.device().runtime_id));
     }
@@ -456,6 +566,7 @@ mod tests {
             persistent: true,
             auto: false,
             verdict: "partially slim",
+            lost_services: 0,
             dropped: vec![],
         };
         assert_eq!(

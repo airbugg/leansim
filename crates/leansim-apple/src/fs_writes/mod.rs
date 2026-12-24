@@ -17,6 +17,7 @@ use std::os::{
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod build;
 mod cache;
 mod clear;
 pub(crate) mod clone;
@@ -25,14 +26,19 @@ pub(crate) mod disk_fixture;
 #[cfg(test)]
 pub(crate) mod fixtures;
 mod legacy;
+mod pool;
 mod profile;
+mod slim_record;
 mod state;
 
+pub(crate) use build::*;
 pub(crate) use cache::*;
 pub(crate) use clear::*;
 pub(crate) use legacy::*;
+pub(crate) use pool::*;
 pub use profile::create_profile;
 pub(crate) use profile::*;
+pub(crate) use slim_record::*;
 pub(crate) use state::*;
 
 pub(crate) fn open_at(dir: &File, name: &CStr, flags: i32) -> io::Result<File> {
@@ -74,17 +80,7 @@ fn replace_from(
     original: Option<&File>,
     cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> io::Result<()> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let temp = CString::new(format!(
-        ".leansim-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ))
-    .unwrap();
-    crate::simctl::check_cancelled()?;
-    let mut file = open_at(dir, &temp, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL)?;
-    let fd = dir.as_raw_fd();
-    let result = (|| {
+    atomic_write(dir, name, |file| {
         file.write_all(bytes)?;
         file.set_permissions(fs::Permissions::from_mode(mode))?;
         #[cfg(target_os = "macos")]
@@ -104,6 +100,27 @@ fn replace_from(
         }
         file.sync_all()?;
         crate::simctl::check_operation(cancel)?;
+        Ok(())
+    })
+}
+
+fn atomic_write(
+    dir: &File,
+    name: &CStr,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let temp = CString::new(format!(
+        ".leansim-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ))
+    .unwrap();
+    crate::simctl::check_cancelled()?;
+    let mut file = open_at(dir, &temp, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL)?;
+    let fd = dir.as_raw_fd();
+    let result = (|| {
+        write(&mut file)?;
         // SAFETY: both names are valid C strings relative to the same live directory.
         if unsafe { libc::renameat(fd, temp.as_ptr(), fd, name.as_ptr()) } != 0 {
             return Err(io::Error::last_os_error());
@@ -195,3 +212,4 @@ fn relink(dir: &File, name: &CStr, target: &Path) -> io::Result<()> {
     }
     result
 }
+pub(crate) mod queue;

@@ -12,6 +12,11 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+mod app_database;
+
+/// About 9 MB on iOS 27.2.
+const MAX_APP_DATABASE: u64 = 256 << 20;
+
 const GENERATED: &[&str] = &[
     "Library/AppleMediaServices/Engagement/internal/database",
     "Library/Spotlight",
@@ -75,7 +80,7 @@ fn descend(dir: &Dir, path: &Path) -> io::Result<Option<Dir>> {
     dir.descendant(path, true)
 }
 
-fn reset(data: &Dir, base: &Path) -> Result<()> {
+fn reset(data: &Dir, base: &Path, old: &OsStr, new: &OsStr) -> Result<()> {
     let mut stores = vec![];
     for (path, kind) in [
         ("var/db/lsd", "LaunchServices"),
@@ -119,8 +124,14 @@ fn reset(data: &Dir, base: &Path) -> Result<()> {
         stores.push((dir, kind, selected_names));
     }
     for (dir, kind, entries) in stores {
-        for name in entries {
-            unlink(&dir, &name, 0)
+        for name in &entries {
+            if kind == "LaunchServices"
+                && keep_app_database(&dir, name, &entries, old, new)
+                    .map_err(|e| Error::Other(format!("move cloned app database: {e}")))?
+            {
+                continue;
+            }
+            unlink(&dir, name, 0)
                 .map_err(|e| Error::Other(format!("reset cloned {kind} store: {e}")))?;
         }
     }
@@ -161,6 +172,32 @@ fn reset(data: &Dir, base: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Make the app database name the clone, which saves iOS rebuilding it during the first boot.
+/// False, with nothing changed, when that isn't safe: then it has to be deleted.
+fn keep_app_database(
+    dir: &Dir,
+    name: &CStr,
+    all: &[CString],
+    old: &OsStr,
+    new: &OsStr,
+) -> io::Result<bool> {
+    if all.len() != 1 || !name.to_bytes().ends_with(b".csstore") {
+        return Ok(false);
+    }
+    let mut f = open_at(&dir.file, name, libc::O_RDONLY | libc::O_NONBLOCK)?;
+    let meta = f.metadata()?;
+    if meta.len() > MAX_APP_DATABASE {
+        return Ok(false);
+    }
+    let mut bytes = vec![];
+    f.read_to_end(&mut bytes)?;
+    let Some(moved) = app_database::moved(bytes, old.as_bytes(), new.as_bytes()) else {
+        return Ok(false);
+    };
+    replace_from(&dir.file, name, &moved, meta.mode() & 0o777, Some(&f), None)?;
+    Ok(true)
 }
 
 fn clean(path: &Path) -> PathBuf {
@@ -351,7 +388,12 @@ impl Paths {
         let root = &self.target_dir;
         let data = descend(root, Path::new("data"))?
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-        reset(&data, &self.target.join("data"))?;
+        reset(
+            &data,
+            &self.target.join("data"),
+            self.source.file_name().unwrap(),
+            self.target.file_name().unwrap(),
+        )?;
         self.walk(root, Path::new(""), true, &mut Links::new())?;
         self.verify()
     }

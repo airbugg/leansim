@@ -94,24 +94,15 @@ fn absent_at(root: &Path, token: &str, id: &str) -> Option<bool> {
     Some(true)
 }
 
-/// `roots` is a process snapshot the caller already took for this same scan;
-/// without one, the first device that needs process evidence takes its own.
-pub(super) fn read(token: &str, id: Option<&str>, roots: Option<&Roots>) -> Option<Vec<Device>> {
+pub(super) fn read(token: &str, id: Option<&str>) -> Option<Vec<Device>> {
     let root = set_root(token)?;
     if token == "testing" && !root.try_exists().ok()? {
         return Some(vec![]);
     }
-    let own = OnceCell::new();
-    read_at(
-        &root,
-        token,
-        id,
-        Path::new(CORE_SIMULATOR),
-        |data| match roots {
-            Some(roots) => roots.evidence(data),
-            None => running(&own, data),
-        },
-    )
+    let roots = OnceCell::new();
+    read_at(&root, token, id, Path::new(CORE_SIMULATOR), |data| {
+        running(&roots, data)
+    })
 }
 
 fn running(roots: &OnceCell<Option<Roots>>, data: &Path) -> Option<(bool, bool)> {

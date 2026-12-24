@@ -28,9 +28,9 @@ pub(crate) fn read_cache(path: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub(super) fn write_cache(path: &Path, contents: &[u8]) -> io::Result<()> {
+/// Creates `dir` for the current user if needed. Its parent must exist.
+pub(super) fn private_dir(dir: &Path) -> io::Result<StoreDir> {
     crate::simctl::check_cancelled()?;
-    let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
     let parent = Dir::open(dir.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
     let leaf = component(dir.file_name().ok_or(io::ErrorKind::InvalidInput)?)?;
     // SAFETY: live parent and one NUL-terminated component.
@@ -40,7 +40,11 @@ pub(super) fn write_cache(path: &Path, contents: &[u8]) -> io::Result<()> {
             return Err(err);
         }
     }
-    let dir = StoreDir::open(dir, false)?;
+    StoreDir::open(dir, false)
+}
+
+pub(super) fn write_cache(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let dir = private_dir(path.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
     let name = CString::new(
         path.file_name()
             .ok_or(io::ErrorKind::InvalidInput)?

@@ -156,6 +156,25 @@ fn nullable_rows<S: Serializer>(rows: &[Row], s: S) -> Result<S::Ok, S::Error> {
     (!rows.is_empty()).then_some(rows).serialize(s)
 }
 
+// A read-only directory walk may outlast SIGINT (a stuck mount). Only the
+// launchctl workers must be joined before exiting, so they can reap their
+// children; the walk runs detached and is abandoned on Ctrl-C.
+fn read_disk(device: &Device) -> Option<u64> {
+    check_cancelled().ok()?;
+    let device = device.clone();
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(disk_bytes(&device));
+    });
+    loop {
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(bytes) => return bytes,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+            Err(mpsc::RecvTimeoutError::Timeout) => check_cancelled().ok()?,
+        }
+    }
+}
+
 fn refresh(
     ctx: &Context,
     sampler: &mut Sampler,
@@ -208,8 +227,8 @@ fn refresh_fleet(
                         break;
                     };
                     row.set_status(counts(&row.device));
-                    if disk && check_cancelled().is_ok() {
-                        row.disk_bytes = disk_bytes(&row.device);
+                    if disk {
+                        row.disk_bytes = read_disk(&row.device);
                     }
                 }
             });

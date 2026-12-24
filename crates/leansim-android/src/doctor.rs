@@ -29,6 +29,7 @@ pub struct Diagnosis {
     pub api: Option<u32>,
     pub abi: Option<String>,
     pub native: Option<bool>,
+    pub atd: bool,
     pub configured_gpu: Option<String>,
     pub recorded_gpu: Option<String>,
     pub software_fallback: Option<bool>,
@@ -49,7 +50,7 @@ pub struct Snapshot {
     pub fingerprint_mismatch: Option<bool>,
 }
 
-fn ram(ini: &Ini) -> Option<u32> {
+pub(crate) fn ram(ini: &Ini) -> Option<u32> {
     let raw = ini.get("hw.ramSize")?;
     let i = raw
         .find(|c: char| !c.is_ascii_digit() && c != '.')
@@ -93,13 +94,11 @@ fn phone(config: &Ini) -> bool {
         "chromebook",
         "resizable",
     ];
-    if ["tag.id", "tag.ids", "image.sysdir.1", "hw.device.name"]
-        .iter()
-        .filter_map(|k| config.get(*k))
+    if ini::image_fields(config)
+        .chain(config.get("hw.device.name"))
         .any(|v| {
-            excluded
-                .iter()
-                .any(|bad| v.to_ascii_lowercase().contains(bad))
+            let lower = v.to_ascii_lowercase();
+            excluded.iter().any(|bad| lower.contains(bad))
         })
     {
         return false;
@@ -126,7 +125,7 @@ fn phone(config: &Ini) -> bool {
             .is_some_and(|tail| tail.starts_with(|c: char| c.is_ascii_digit()))
 }
 
-fn gpu(ini: &Ini) -> Option<String> {
+pub(crate) fn gpu(ini: &Ini) -> Option<String> {
     if ini.contains_key("hw.gpu.enabled") && normalized(ini, "hw.gpu.enabled")? == "false" {
         return Some("disabled".into());
     }
@@ -164,7 +163,7 @@ fn fallback(configured: Option<&str>, recorded: Option<&str>) -> Option<bool> {
     }
 }
 
-fn image(ini: &Ini, sdk: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn image(ini: &Ini, sdk: Option<&Path>) -> Option<PathBuf> {
     let path = if let Some(dir) = ini.get("image.sysdir.1").filter(|s| !s.is_empty()) {
         Path::new(dir).join("system.img")
     } else {
@@ -313,6 +312,7 @@ impl Paths {
             api: a.api,
             abi: a.abi.clone(),
             native: a.abi.as_deref().zip(native_abi).map(|(a, b)| a == b),
+            atd: ini::is_atd(&a.config),
             configured_gpu,
             recorded_gpu,
             software_fallback,

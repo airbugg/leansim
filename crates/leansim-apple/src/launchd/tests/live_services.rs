@@ -293,7 +293,9 @@ fn stop_reuses_only_verified_snapshots() {
             }
         };
         stop();
-        assert_eq!((f.count("print-disabled"), f.count("list")), (2, 2));
+        // One more to note what an older leansim may have switched off.
+        let reads = if named { 3 } else { 2 };
+        assert_eq!((f.count("print-disabled"), f.count("list")), (reads, 2));
         assert_eq!(f.count("unload"), 1);
         assert_eq!(f.count("disable"), 0);
         f.state().calls.clear();

@@ -184,6 +184,27 @@ impl Services {
 }
 
 impl Session<'_> {
+    fn off_after(&self, enable: bool, changed: &[String], done: bool) -> Result<Labels> {
+        // Without a record, an older leansim may have slimmed it.
+        let recorded = self.recorded().unwrap_or_default();
+        let (true, Some(mut off)) = (done, recorded) else {
+            let mut off = self.slimmable_only(self.disabled()?);
+            off.extend(self.lost().unwrap_or_default());
+            return Ok(off);
+        };
+        for l in &self.stored_enabled().unwrap_or_default() {
+            off.remove(l);
+        }
+        for l in changed {
+            if enable {
+                off.remove(l);
+            } else {
+                off.insert(l.clone());
+            }
+        }
+        Ok(off)
+    }
+
     pub fn services(&mut self, s: &Services, report: Report) -> Result<ServicesOutput> {
         self.begin(self.timeouts.boot);
         self.require_plain()?;
@@ -200,9 +221,18 @@ impl Session<'_> {
                 d.udid, d.state, d.udid
             )));
         }
-        if out.live
-            && let Err(e) = s.apply(self, &mut out, report)
-        {
+        let applied = if out.live {
+            s.apply(self, &mut out, report)
+        } else {
+            Ok(())
+        };
+        if out.live && !out.labels.is_empty() {
+            match self.off_after(s.enable, &out.labels, applied.is_ok()) {
+                Ok(off) => self.remember(&off, report),
+                Err(e) => report(&format!("Could not note which services are off now: {e}")),
+            }
+        }
+        if let Err(e) = applied {
             if s.save.is_empty() {
                 return Err(e);
             }

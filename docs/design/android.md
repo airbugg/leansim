@@ -108,6 +108,14 @@ A protected set is never touched: system_server dependencies, GMS core, WebView,
 launcher, IME, and `com.google.android.bluetooth` on Android 16+ (boot loop). Every change is
 journaled with its prior value (including "was unset") so `off` restores exactly.
 
+**Where the memory win comes from (measured on a Mac mini).** A live `on` on a running `ci`
+emulator cut guest used RAM by 23% (1,562 to 1,207 MB) and idle qemu CPU about 5x (9.5% to 1.7%),
+but the host footprint did not drop (5.43 to 5.68 GB): qemu keeps the guest pages it has already
+touched, so memory the guest frees is not returned to macOS. Round 1's ~25% host saving came from
+booting with slimming already applied. So the memory win needs slimming *before* the snapshot:
+cold boot, `on`, settle, save. That is the template prepare step in the pool (below, slice 4).
+A live `on` is still worth it for CPU, and for a guest that is short of RAM.
+
 ### 3. Warm pool instead of a shared fleet (P1, after measurement and profiles)
 
 Each emulator pays full memory on a Mac, so the pool is small. Its win is time: clean state in
@@ -122,12 +130,18 @@ not the default.
 
 Template rules:
 
-- Prepare once per template: cold boot with the profile, slim, let dexopt and first-run jobs
-  finish, save the snapshot, then do **one writable start with exactly the same profile** before
+- Prepare once per template: cold boot with the profile, slim (`leansim android on`, so the
+  pages the guest frees are never in the snapshot), let dexopt and first-run jobs finish, save
+  the snapshot, then do **one writable start with exactly the same profile** before
   any read-only launch. If the AVD last ran with different settings, read-only launches silently
   cold boot (measured 12-29 s per reset).
 - After every launch, confirm from the emulator log that the snapshot actually loaded, and treat
   any console `KO:` as a failure regardless of `adb`'s exit code.
+- Start pool members one at a time, each after the previous one is ready. A read-only launch never
+  saves guest state (`-read-only` already forces no exit save), but a successful Quick Boot load
+  still rewrites `snapshots/default_boot/snapshot.pb` to count the load
+  (`Snapshot::incrementSuccessfulLoads`, written in place with `O_TRUNC`, no lock). Concurrent
+  loads race on that file and can leave the template's snapshot unusable.
 - Templates live in leansim's own AVD directory (`ANDROID_AVD_HOME` set per launch), so Android
   Studio never lists them and can't overwrite their snapshots.
 - Fingerprint: emulator build, **engine (classic or next-gen)**, image revision, ABI, RAM, cores,

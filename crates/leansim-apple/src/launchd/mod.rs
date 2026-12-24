@@ -5,6 +5,7 @@ mod control;
 pub(crate) mod legacy;
 mod live;
 mod managed;
+mod record;
 mod runtime;
 mod slim;
 mod store;

@@ -4,6 +4,7 @@ pub mod commands;
 use clap::{CommandFactory, Parser};
 use commands::{Context, devices, launchd, measure};
 use leansim_apple::{DeviceSets, Simctl};
+use std::io::Write as _;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -50,6 +51,8 @@ enum Command {
     Manage(commands::manage::ManageCommand),
     #[command(flatten)]
     Measure(measure::MeasureCommand),
+    #[command(subcommand)]
+    Pool(commands::pool::PoolCommand),
     #[command(flatten)]
     Watch(commands::watch::WatchCommand),
     #[command(external_subcommand)]
@@ -118,9 +121,10 @@ fn parse(args: &[String]) -> Result<Cli, String> {
                 (command, name),
                 (Some("watch"), "interval")
                     | (
-                        Some("watch" | "on" | "verify"),
+                        Some("watch" | "on" | "verify" | "pool"),
                         "profile" | "keep" | "except"
                     )
+                    | (Some("pool"), "name" | "n" | "boot-jobs" | "for")
                     | (Some("doctor"), "requires")
                     | (Some("enable" | "disable"), "save")
             )
@@ -404,6 +408,7 @@ fn run(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
             }
         }
         Some(Command::Measure(c)) => measure::run(c, &ctx)?,
+        Some(Command::Pool(c)) => commands::pool::run(c, &ctx)?,
         other => {
             if let Some(Command::Unknown(args)) = other {
                 eprintln!("unknown command {:?}\n", args[0]);
@@ -417,14 +422,22 @@ fn run(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
 }
 
 fn main() -> ExitCode {
-    leansim_apple::disk::raise_descriptor_limit();
-    let result = leansim_apple::simctl::install_signal_handlers()
-        .map_err(Into::into)
-        .and_then(|_| run(&std::env::args().skip(1).collect::<Vec<_>>()));
+    let raw: Vec<_> = std::env::args_os().skip(1).collect();
+    let result = if raw.first().is_some_and(|arg| arg == "queue") {
+        commands::queue::run(&raw)
+    } else if raw.first().is_some_and(|arg| arg == "build") {
+        // The user's command inherits this process, so leave its limits and signals alone.
+        commands::build::run(&raw)
+    } else {
+        leansim_apple::disk::raise_descriptor_limit();
+        leansim_apple::simctl::install_signal_handlers()
+            .map_err(Into::into)
+            .and_then(|_| run(&std::env::args().skip(1).collect::<Vec<_>>()))
+    };
     match result {
         Ok(code) => code.into(),
         Err(e) => {
-            eprintln!("leansim: {e}");
+            let _ = writeln!(std::io::stderr(), "leansim: {e}"); // stderr may be closed
             ExitCode::FAILURE
         }
     }
@@ -472,6 +485,7 @@ mod tests {
             "disk-clean",
             "boot",
             "shutdown",
+            "restore",
             "on",
             "off",
             "enable",
@@ -481,6 +495,7 @@ mod tests {
             "rename",
             "erase",
             "delete",
+            "pool status p",
             "watch",
         ] {
             let cli = parse(&args(&format!(

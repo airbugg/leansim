@@ -71,6 +71,7 @@ impl Fake {
             store_root: &self.root.0,
             timeouts: Timeouts { boot, spawn: boot },
             audit: |_, _| Ok(()),
+            same_name: false,
         }
     }
     fn mutations(&self) -> Vec<String> {
@@ -131,7 +132,21 @@ impl Runner for Fake {
             ["boot", SOURCE] if s.fail_restore && s.target => {
                 return Err(Error::Other("restore failed".into()));
             }
-            ["boot", _] => s.booted[i] = true,
+            ["boot", id] => {
+                s.booted[i] = true;
+                let store = self.root.0.join(format!(
+                    "com.apple.CoreSimulator.SimDevice.{id}/disabled.plist"
+                ));
+                if let Ok(list) = plist::Value::from_file(store) {
+                    s.disabled = list
+                        .as_dictionary()
+                        .unwrap()
+                        .iter()
+                        .filter(|(_, off)| off.as_boolean() == Some(true))
+                        .map(|(label, _)| format!("\"{label}\" => disabled\n"))
+                        .collect();
+                }
+            }
             ["shutdown", _] => {
                 s.booted[i] = false;
                 if s.swap && i == 1 {
@@ -274,6 +289,26 @@ fn clone_captures_only_slimmable_disables_and_restores_state() {
     ));
     let saved = plist::Value::from_file(store).unwrap();
     assert_eq!(saved.as_dictionary().unwrap().len(), 1);
+    assert_eq!(
+        saved.as_dictionary().unwrap()[label].as_boolean(),
+        Some(true)
+    );
+}
+
+#[test]
+fn clone_of_a_source_that_lost_its_list_is_slim() {
+    let f = Fake::new();
+    let label = catalog().slimmable().first().unwrap();
+    let record = json!({"version": 1, "udid": SOURCE, "disabled": [label]});
+    seed(
+        &f.root.0.join(SOURCE).join("leansim.json"),
+        &record.to_string(),
+    );
+    f.op().clone_device(&f.device(SOURCE), "copy").unwrap();
+    let store = f.root.0.join(format!(
+        "com.apple.CoreSimulator.SimDevice.{TARGET}/disabled.plist"
+    ));
+    let saved = plist::Value::from_file(store).unwrap();
     assert_eq!(
         saved.as_dictionary().unwrap()[label].as_boolean(),
         Some(true)

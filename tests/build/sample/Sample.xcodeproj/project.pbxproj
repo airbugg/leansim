@@ -1,0 +1,232 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5A3B1E000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = 5A3B1E000000000000000012;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5A3B1E000000000000000002;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5A3B1E000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5A3B1E000000000000000008,
+				5A3B1E000000000000000009,
+			);
+		};
+		5A3B1E000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				5A3B1E000000000000000004,
+				5A3B1E000000000000000005,
+				5A3B1E000000000000000003,
+			);
+			sourceTree = "<group>";
+		};
+		5A3B1E000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				5A3B1E000000000000000006,
+				5A3B1E000000000000000007,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5A3B1E000000000000000004 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		5A3B1E000000000000000005 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		5A3B1E000000000000000006 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Sample.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A3B1E000000000000000007 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = SampleTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A3B1E000000000000000008 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A3B1E000000000000000013;
+			buildPhases = (
+				5A3B1E00000000000000000A,
+				5A3B1E00000000000000000B,
+				5A3B1E00000000000000000C,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A3B1E000000000000000004,
+			);
+			name = Sample;
+			productName = Sample;
+			productReference = 5A3B1E000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		5A3B1E000000000000000009 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A3B1E000000000000000014;
+			buildPhases = (
+				5A3B1E00000000000000000D,
+				5A3B1E00000000000000000E,
+				5A3B1E00000000000000000F,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A3B1E000000000000000010,
+			);
+			fileSystemSynchronizedGroups = (
+				5A3B1E000000000000000005,
+			);
+			name = SampleTests;
+			productName = SampleTests;
+			productReference = 5A3B1E000000000000000007;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5A3B1E00000000000000000A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3B1E00000000000000000B = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3B1E00000000000000000C = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3B1E00000000000000000D = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3B1E00000000000000000E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3B1E00000000000000000F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3B1E000000000000000010 = {
+			isa = PBXTargetDependency;
+			target = 5A3B1E000000000000000008;
+			targetProxy = 5A3B1E000000000000000011;
+		};
+		5A3B1E000000000000000011 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A3B1E000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 5A3B1E000000000000000008;
+			remoteInfo = Sample;
+		};
+		5A3B1E000000000000000012 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3B1E000000000000000015,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5A3B1E000000000000000013 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3B1E000000000000000016,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5A3B1E000000000000000014 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3B1E000000000000000017,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5A3B1E000000000000000015 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5A3B1E000000000000000016 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.leansim.sample;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
+			};
+			name = Debug;
+		};
+		5A3B1E000000000000000017 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.leansim.sample.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sample.app/Sample";
+			};
+			name = Debug;
+		};
+	};
+	rootObject = 5A3B1E000000000000000001;
+}

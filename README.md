@@ -53,7 +53,7 @@ leansim on <udid>     # slim it; this starts it, or restarts it if it is running
 leansim top           # see how much memory it uses now (q to quit)
 ```
 
-It stays slim after restarts, so you do this once for each simulator. Then run your app from Xcode, React Native or anything else, as you always do. To undo it, run `leansim off <udid>`.
+It stays slim after restarts, so you do this once for each simulator. A macOS update can undo it. Run `leansim restore` afterwards to make them all slim again. Then run your app from Xcode, React Native or anything else, as you always do. To undo it, run `leansim off <udid>`.
 
 Push, widgets, iCloud and some other services stop working in a slim simulator. If your app uses them, keep them on, as the next section shows.
 
@@ -99,9 +99,33 @@ leansim doctor <udid> --requires push,universal-links  # fails if something your
 
 The second command is useful in CI. It checks that the services are on in a running simulator, not that a push arrives. `leansim doctor --list` shows every feature it knows.
 
+## Run tests on several simulators
+
+`leansim pool` makes slim copies of one simulator and starts them. Prepare that simulator once: slim it, install what every test needs and shut it down.
+
+```sh
+leansim pool up <udid> --name "Slim Pool" -n 3     # add the --except or --profile you used with `on`
+leansim pool args "Slim Pool" --for detox          # what to pass to Detox, or use --for xcodebuild
+leansim pool reset "Slim Pool"                     # fresh copies, when tests left something behind
+leansim pool down "Slim Pool"                      # deletes the copies, never your own simulator
+```
+
+On our 16 GB Mac mini, three copies were ready within 25 to 50 seconds, with [other work running](bench/results/2026-12-24-pool/results.md). [How pools work and their limits](docs/pools.md).
+
+If several people, scripts or agents share a Mac, put their jobs in a queue. Each one starts when there is room for it:
+
+```sh
+leansim queue run --project my-app --sims 1 -- ./test.sh
+leansim queue status
+```
+
+Only commands you put in the queue wait. [Settings and rules](docs/design/queue.md).
+
+`leansim build -- <your build command>` gives all your simulator builds one shared Xcode cache. We haven't measured yet how much time that saves. [What it can reuse](docs/builds.md).
+
 ## What it does to your Mac
 
-- It is an ordinary command. It adds nothing at login and leaves nothing running.
+- It is an ordinary command. It adds nothing at login and has no background service. Only what you start keeps running: simulators, emulators and jobs you give to `leansim queue submit`.
 - It injects no code into any process and asks for no admin rights.
 - It never touches the Mac's own services, only those inside simulators.
 - It downloads nothing when it runs. The installer downloads the source, its Rust dependencies and, if you have none, Rust.
@@ -120,7 +144,7 @@ These are instructions and a reminder, not a lock. Restart Claude Code after you
 
 ## Results
 
-Everything here was measured on a Mac mini (M4, 16 GB, macOS 27.0), some of it while other work was running. Your numbers will differ.
+Everything in this section was measured on a Mac mini (M4, 16 GB, macOS 27.0), some of it while other work was running. Your numbers will differ.
 
 ### iOS: regular simulator against leansim
 
@@ -143,17 +167,22 @@ Everything here was measured on a Mac mini (M4, 16 GB, macOS 27.0), some of it w
 
 ### Android emulators
 
-leansim doesn't slim Android emulators yet. It lists and measures them, finds slow settings and prints launch settings that make them lighter:
+leansim can start an emulator with lighter settings, turn off system apps your tests don't need, and run several copies:
 
 ```sh
-leansim android list                 # your AVDs and what is running
-leansim android profiles --api 34    # launch settings, for API 34 to 37
-leansim android measure <serial>     # memory and CPU of one
-leansim android doctor               # finds slow or unsuitable settings
+leansim android start <avd> --profile ci --wait   # start it with lean settings
+leansim android on <serial>                       # turn off system apps; `android off` brings them back
+leansim android template prepare <avd> --profile ci
+leansim android pool up <avd> --profile ci        # several read-only copies of the prepared AVD
 ```
 
+> [!WARNING]
+> `template prepare` turns off apps in that AVD and saves over its Quick Boot state. Use an AVD you made for tests.
+
+[Every Android command and what it turns off](docs/android.md).
+
 <details>
-<summary>An experiment: launch settings like these, plus avdslim, another tool, to turn off 46 packages</summary>
+<summary>Measured before leansim could do this itself: similar launch settings, with avdslim, another tool, to turn off 46 packages</summary>
 
 | | Regular | Lean setup | Difference |
 | --- | --: | --: | --- |
@@ -211,7 +240,7 @@ It might be. Look for the feature in [the table above](#keep-what-your-app-needs
 
 Mostly when you run several at once. In our Detox runs, two regular simulators pushed a 16 GB Mac into swap and two slim ones didn't. Slim the simulators before the run.
 
-The copies that Xcode makes for parallel testing start as regular simulators. To slim those as they start, keep this running in another Terminal window during the tests, and press Ctrl-C afterwards:
+A [pool](#run-tests-on-several-simulators) gives the test runner enough slim ones. The copies that Xcode makes itself for parallel testing start as regular simulators. To slim those as they start, keep this running in another Terminal window during the tests, and press Ctrl-C afterwards:
 
 ```sh
 leansim watch --only-set testing
@@ -227,7 +256,9 @@ It works once Xcode has made its folder for these copies, so after your first pa
 <details>
 <summary><b>When do I have to run <code>leansim on</code> again?</b></summary>
 
-After you erase a simulator or create a new one, for example after an Xcode update brings a new iOS version. `leansim list` shows which running simulators are slim. It can't tell for those that are shut down.
+After you create a new simulator, for example when an Xcode update brings a new iOS version. In our test with iOS 27.2, an erased simulator stayed slim. `leansim verify <udid>` tells you whether a running one still is.
+
+After a macOS update, `leansim restore` makes the simulators you slimmed before slim again. Those slimmed with a version that had no `restore` need `leansim on` once more.
 
 </details>
 

@@ -1,8 +1,11 @@
+pub mod build;
 pub mod devices;
 pub mod disk;
 pub mod launchd;
 pub mod manage;
 pub mod measure;
+pub mod pool;
+pub mod queue;
 pub mod watch;
 mod wizard;
 
@@ -20,14 +23,19 @@ pub struct Context {
 }
 
 impl Context {
-    fn counts(&self, d: &leansim_apple::Device) -> leansim_apple::Result<(usize, usize)> {
+    fn session(
+        &self,
+        d: &leansim_apple::Device,
+    ) -> leansim_apple::Result<leansim_apple::launchd::Session<'_>> {
         leansim_apple::launchd::Session::listed(
             &self.simctl,
             &self.sets,
             d.clone(),
             self.timeouts(),
-        )?
-        .counts()
+        )
+    }
+    fn counts(&self, d: &leansim_apple::Device) -> leansim_apple::Result<(usize, usize)> {
+        self.session(d)?.counts()
     }
     fn timeouts(&self) -> leansim_apple::launchd::Timeouts {
         leansim_apple::launchd::Timeouts {

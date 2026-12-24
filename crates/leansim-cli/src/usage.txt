@@ -41,6 +41,12 @@ COMMANDS
   off <udid>           Restore a simulator to stock (re-enable + reboot)
       --preserve-boot-state
                        Return an initially shutdown simulator to shutdown
+  restore [udid...]    Make simulators slim again that lost it. iOS keeps the list
+                       of switched-off services in a temporary folder, which a
+                       macOS update can empty. Changes only simulators
+                       that are shut down, and boots none. `boot` does the same
+                       for the simulator it boots
+      --json           Print the result as JSON
   enable <udid> <ids>  Re-enable categories or individual daemons on a booted
                        simulator now, without a reboot. IDs are category IDs
                        or launchd labels, comma- or space-separated. Like
@@ -101,21 +107,131 @@ COMMANDS
   clone <udid> <name>  Clone apps, data, settings, and the service profile
   repair-clone <source-udid> <clone-udid>
                        Repair source-bound state in an existing clone
+  pool up <udid>       Clone a shut-down simulator into a pool of slim ones for
+                       parallel tests, and boot them. Never boots, changes or
+                       deletes <udid>. Run it again to change the pool's size
+      --name name      Name of the pool and of every simulator in it
+      -n count         How many simulators the pool should have
+      --profile, --except, --keep
+                       As for `on`; without them the default profile applies
+      --boot-jobs n    Boot at most this many at once (default 2)
+                       Stops adding when memory pressure is above normal or less
+                       than 6 GiB of disk is free, and reports how many are ready
+  pool status <name>   Show the simulators in a pool, and which are not slim
+  pool reset <name> [<udid>]
+                       Replace all of them, or one, with fresh clones
+  pool down <name>     Shut down and delete the pool's simulators. One whose
+                       name or runtime changed is reported and left alone
+  pool args <name> --for detox|xcodebuild
+                       Print what to pass to the test runner. Fails if one of
+                       the simulators is not slim. Not verified: Xcode
+                       may still clone the simulators it is given, and such
+                       clones start stock. While tests run, look for them with
+                       `leansim list --only-set testing`
   rename <udid> <name> Rename a simulator
   boot <udid>          Boot a simulator and wait for its services
   shutdown <udid>      Shut down a booted simulator
   erase <udid>         Erase a simulator's apps, data, and settings
   delete <udid>        Permanently delete a simulator
       --json           Print machine-readable JSON (also supported by list,
-                       profiles, status, verify, doctor, enable, disable, and
-                       simulator-management commands)
+                       profiles, status, verify, doctor, enable, disable, pool
+                       except args, and simulator-management commands)
+  queue run --project P [options] -- <command> [args...]
+                       Wait for capacity and run a job in its own process group
+  queue submit --project P [options] [--json] -- <command> [args...]
+                       Print the job ID and log path once queued
+      --sims N         Simulator slots (default 1, use 0 with --memory)
+      --memory MB      Total memory (default per simulator from policy)
+      --disk GB        Total disk space (default per simulator from policy)
+      --background     Give normal jobs priority
+      --wait dur       Limit time in the queue, e.g. 10m
+      --max-time dur   Limit running time, e.g. 1h (run and submit)
+      --alone          Run alone in policy hours or at any hour for qualifying short runs (requires --max-time)
+                       Holds nobody back and starts only when nothing else can
+      --hold           Let an --alone job hold back new jobs so that its turn comes
+  queue acquire --project P --ttl dur [options]
+                       Wait for capacity and print a renewable grant ID
+  queue renew ID [--sims N]
+                       Renew an acquired grant, or keep fewer simulators
+  queue grow ID --sims M [--wait dur]
+                       Wait at the original position for M more and print the ID
+  queue release|cancel ID
+                       Release an acquired grant, or cancel a job
+  queue first ID       Move a waiting job to the front of its own kind, for urgent work
+  queue status [--json] Show demand, grants, host readings and recent exits
+  build [options] -- <command> [args...]
+                       Run a build command with one Xcode compilation cache for
+                       all your build folders. Before Xcode 27.2, Swift files
+                       need the same DerivedData path. Simulator builds only;
+                       the project is not edited. See `leansim build --help`
+      --print-env      Print shell `export` lines for CI instead
   version              Print the version
 
-Disabling is persistent (stored in the simulator's launchd overrides) and fully
+ANDROID COMMANDS (all support --json)
+  android list         List AVDs and verified running instances
+  android measure <serial|avd>
+                       Sample qemu and guest memory
+  android profiles [--api <level>] [--host <os-arch>]
+                       Show phone profiles and launch flags
+  android doctor [<serial|avd>]
+                       Check the SDK, AVD settings, renderer and snapshots
+  android start <avd> --profile dev|ci|ci-atd|ci-lowram
+      --read-only      Discard changes and allow another instance
+      --port <even>    Console port from 5554 to 5584 (defaults to the lowest
+                       with console, adb and gRPC ports free)
+      --wait [seconds] Wait for registration and guest boot if adb is running
+                       (default 120 seconds)
+      --experimental   Required for ci-lowram
+  android stop <serial|avd> [--timeout <seconds>]
+                       Send SIGTERM to one verified emulator and wait for exit
+                       (default 30 seconds)
+  android categories   List default and opt-in package groups without a device
+  android on <serial|avd>
+                       Disable selected system packages for user 0
+      --except <category,...>
+                       Skip these groups
+      --include aggressive
+                       Include Chrome, the Play Store, multi-display and Health Connect
+      --keep <package,...>
+                       Leave these packages alone
+  android status <serial|avd>
+                       Show the guest journal, package overrides and drift
+  android off <serial|avd>
+                       Restore original overrides or recover an interrupted run
+
+  android template prepare <avd> --profile ci|ci-lowram [--experimental]
+                       Cold boot, slim, save and verify a stopped AVD
+      --except <category,...> --include aggressive --keep <package,...>
+                       Same selection options as android on
+      --settle <seconds>
+                       Shared dexopt and CPU quiet budget (default 300)
+  android template check <avd> --profile ci|ci-lowram
+                       Compare saved hardware offline. Cannot prove slimming.
+  android pool up <avd> --profile ci|ci-lowram [--experimental]
+      -n <count>|auto  A fixed count adds that many members this run.
+                       Default auto counts running members toward a cap of 4.
+      --pressure normal|warn
+                       Admit at normal pressure only (default) or warning too
+      --memory estimate|pressure
+                       Check the estimated memory use as well (default) or only
+                       the pressure level
+  android pool status <avd>
+                       Show verified members and host resource use
+  android pool reset <serial>
+                       Replace a verified member on the same ports
+  android pool down <avd> [--timeout <seconds>]
+                       Stop verified members (default 30 seconds each)
+
+Android on, off, status, template prepare, pool up and pool reset require a
+running loopback adb server. Launching ci-lowram requires --experimental.
+The journal lives in guest settings and follows snapshots and read-only sessions.
+
+On Apple platforms, disabling persists in the simulator's launchd overrides and is
 reversible with `leansim off`. Deadlock-prone daemons are never touched.
 `leansim enable` and `leansim disable` change a booted simulator live and keep
-no state; with --save they also edit a profile, the only record of a slim
-simulator, which `on`, `watch`, and `verify` read back.
+no state; with --save they also edit a profile, which `on`, `watch` and
+`verify` read back. `on` notes what it switched off in leansim.json next to
+the simulator's data, for `restore`.
 
 A `--profile` file is JSON you commit alongside your project and apply per run
 (for example a ci.json and a dev.json). Its "except" and "keep" arrays match the

@@ -4,7 +4,7 @@ import json, os, re, shutil, subprocess as sp, sys, time
 HOME=os.path.expanduser("~"); SDK=HOME+"/Library/Android/sdk"
 ADB=SDK+"/platform-tools/adb"; EMU=SDK+"/emulator/emulator"
 SLIM=os.environ.get("AVDSLIM") or shutil.which("avdslim") or "avdslim"
-AVD="leansim_bench"; RAW=HOME+"/dev/simslim-research/android-bench-raw"
+AVD="leansim_bench"; RAW=HOME+"/leansim-android-bench-raw"
 os.environ["ANDROID_HOME"]=SDK
 SETTLE=int(os.environ.get("SETTLE","120"))
 def sh(cmd,t=60):

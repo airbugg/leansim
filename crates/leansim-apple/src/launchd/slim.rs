@@ -1,6 +1,6 @@
 use super::{Labels, Report, Session, managed};
 use crate::{Error, Result};
-use leansim_core::{Platform, Profile, catalog, delta};
+use leansim_core::{Delta, Platform, Profile, catalog, delta};
 use serde::Serialize;
 
 #[derive(Serialize, Debug)]
@@ -13,6 +13,9 @@ pub struct Status {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub auto: bool,
     pub verdict: &'static str,
+    /// Services leansim switched off that are on again.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub lost_services: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<Dropped>,
 }
@@ -32,6 +35,10 @@ pub struct Verify {
     pub missing: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub extra: Vec<String>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 const BOOT: &str = "Booting the simulator (a first boot can take up to a minute)...";
@@ -58,13 +65,18 @@ impl Session<'_> {
         }
         self.disabled()
     }
+    /// From launchd while booted, from the override store while shut down.
+    fn current_disabled(&self) -> Result<Labels> {
+        if self.device.state == "Shutdown" {
+            return Ok(self.stored_disabled()?);
+        }
+        self.read_disabled()
+    }
+    pub(crate) fn drift(&self, desired: &Labels) -> Result<Delta> {
+        Ok(delta(&self.current_disabled()?, desired))
+    }
     pub fn counts(&self) -> Result<(usize, usize)> {
-        let disabled = if self.device.state == "Shutdown" {
-            self.stored_disabled()?
-        } else {
-            self.read_disabled()?
-        };
-        Ok(self.managed_counts(&disabled))
+        Ok(self.managed_counts(&self.current_disabled()?))
     }
     fn managed_counts(&self, disabled: &Labels) -> (usize, usize) {
         let managed = Profile::default().desired_for(self.device.platform);
@@ -108,6 +120,7 @@ impl Session<'_> {
             persistent: self.persistent(),
             auto,
             verdict,
+            lost_services: self.lost()?.difference(&disabled).count(),
             dropped,
         })
     }
@@ -145,6 +158,9 @@ impl Session<'_> {
             desired.len()
         ));
         self.stop_services(&managed(&desired)?, &disabled, report)?;
+        let mut off = desired;
+        off.extend(self.slimmable_only(disabled));
+        self.remember(&off, report);
         Ok(!plan.to_disable.is_empty())
     }
 
@@ -167,6 +183,9 @@ impl Session<'_> {
             self.ensure(&desired, removed.as_deref(), report, &mut attempted)
                 .map(|changed| changed || removed.is_some())
         });
+        if result.is_ok() {
+            self.remember(&desired, report);
+        }
         if preserve
             && attempted
             && self.device.state == "Shutdown"
@@ -182,7 +201,7 @@ impl Session<'_> {
         }
         result
     }
-    fn check_persistable(&self, desired: &Labels) -> Result<()> {
+    pub(crate) fn check_persistable(&self, desired: &Labels) -> Result<()> {
         let d = &self.device;
         if desired.is_empty() || self.persistent() {
             return Ok(());
@@ -224,6 +243,7 @@ impl Session<'_> {
                 }
                 Err(e) => return Err(e),
                 Ok(changed) => {
+                    self.remember(desired, report);
                     report(BOOT);
                     self.ready(false, attempted)?;
                     booted = true;
@@ -256,6 +276,7 @@ impl Session<'_> {
             false,
             report,
         )?;
+        self.remember(desired, report);
         report("Rebooting the simulator to apply the changes...");
         self.stop("shutdown before reboot: ")?;
         self.ready(false, attempted)?;

@@ -56,6 +56,12 @@ impl Simctl {
     }
 }
 
+fn bundle(developer: &Path) -> Option<&Path> {
+    developer
+        .ancestors()
+        .find(|p| p.extension().is_some_and(|s| s == "app"))
+}
+
 impl Selection {
     pub(super) fn accepts(selection: Option<&Self>, program: &Path) -> bool {
         match selection {
@@ -73,10 +79,7 @@ impl Selection {
         if developer.extension().is_some_and(|s| s == "app") {
             developer = developer.join("Contents/Developer").canonicalize().ok()?;
         }
-        let bundle = developer
-            .ancestors()
-            .find(|p| p.extension().is_some_and(|s| s == "app"))?;
-        let modified = bundle.metadata().ok()?.modified().ok()?;
+        let modified = bundle(&developer)?.metadata().ok()?.modified().ok()?;
         Some(Self {
             developer,
             modified,
@@ -89,6 +92,16 @@ impl Selection {
             None => PathBuf::from("/var/db/xcode_select_link"),
         };
         Self::new(&dir)
+    }
+
+    pub(super) fn version(&self) -> Option<String> {
+        let path = bundle(&self.developer)?.join("Contents/version.plist");
+        let bytes = crate::fs_writes::read_plist_bytes(&path).ok()?;
+        plist::from_bytes::<plist::Dictionary>(&bytes)
+            .ok()?
+            .get("CFBundleShortVersionString")?
+            .as_string()
+            .map(String::from)
     }
 
     pub(super) fn valid(&self, program: &Path) -> bool {
@@ -146,6 +159,20 @@ mod tests {
             tool.selected_program(&budget, None, |_, _| Err(Error::Other("no simctl".into())))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn version_comes_from_the_selected_bundle() {
+        let temp = Temp::new();
+        temp.write("A.app/Contents/Developer/marker", "");
+        let selection = Selection::new(&temp.0.join("A.app/Contents/Developer")).unwrap();
+        assert_eq!(selection.version(), None);
+        temp.write(
+            "A.app/Contents/version.plist",
+            r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+            <key>CFBundleShortVersionString</key><string>27.2</string></dict></plist>"#,
+        );
+        assert_eq!(selection.version().as_deref(), Some("27.2"));
     }
 
     #[test]

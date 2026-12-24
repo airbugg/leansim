@@ -68,7 +68,7 @@ don't remove what an earlier run added.
 
 `setup/install.sh` checks the Claude files before it builds. If one is malformed, it stops before changing anything,
 though the one-liner may already have installed Rust. A changed file is first copied to
-`<file>.bak-leansim-<time>-<random>`, with the same permissions. Setup also searches installed skills and plugins for the
+`<file>.bak-leansim-<time>-<random>`, with the same permissions. If `CLAUDE.md` or `settings.json` is a link, for example into a folder of dotfiles, setup changes the file it points to. If the skill or the hook is a link, it stops. Setup also searches installed skills and plugins for the
 words simctl, simulator and emulator, and prints the matching file names. Cargo downloads the locked Rust
 dependencies from crates.io.
 
@@ -88,12 +88,15 @@ but the copies Xcode makes for parallel testing start unslimmed.
 
 ## Uninstall
 
-1. Run `leansim off <udid> --preserve-boot-state` on each simulator you want back to normal.
+1. Delete your pools with `leansim pool down <name>`, and cancel jobs that `leansim queue status` still shows.
+   Run `leansim off <udid> --preserve-boot-state` on each simulator you want back to normal.
 2. Remove the `leansim-guard.py` entry from `~/.claude/settings.json`, and the block between the `leansim` markers
    from `~/.claude/CLAUDE.md`.
 3. Delete the hook `~/.claude/hooks/leansim-guard.py` and the skill `~/.claude/skills/leansim-simulators/SKILL.md`. If
    you had your own hook or skill at that path, restore it from the `.bak-leansim-…` copy beside it.
-4. Delete `~/.local/bin/leansim`, and `~/Library/Caches/leansim` if it exists.
+4. Delete `~/.local/bin/leansim`, and if they exist `~/Library/Caches/leansim`, `~/.config/leansim` and
+   `~/Library/Application Support/leansim`. The last one holds the logs of your queued jobs, with whatever they printed.
+5. Delete the `.bak-leansim-…` copies in `~/.claude` once you no longer need them.
 
 If you set `CLAUDE_CONFIG_DIR`, use that folder instead of `~/.claude`. If you once installed leansim with
 `cargo install`, also run `cargo uninstall leansim-cli`. Rust stays installed.

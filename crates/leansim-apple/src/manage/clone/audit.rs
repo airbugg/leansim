@@ -7,6 +7,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// How long a process may take to become readable. On a busy Mac, two seconds were too few.
+const SETTLE: Duration = Duration::from_secs(30);
+
 pub(crate) fn audit(paths: &Paths, deadline: Instant) -> Result<()> {
     audit_with(paths, deadline, |visit| snapshot(paths, deadline, visit))
 }
@@ -16,7 +19,9 @@ fn audit_with(
     deadline: Instant,
     mut take: impl FnMut(&mut Visit<'_>) -> Result<bool>,
 ) -> Result<()> {
-    for attempt in 1..=3 {
+    let started = Instant::now();
+    let deadline = deadline.min(started + SETTLE);
+    for attempt in 1.. {
         crate::simctl::check_cancelled()?;
         let mut records = false;
         let mut checked = std::collections::HashSet::new();
@@ -31,6 +36,7 @@ fn audit_with(
             Ok(())
         };
         let result = take(&mut visit);
+        let mut settling = false;
         let error = match result {
             Ok(true) if records => return Ok(()),
             Ok(true) => Error::Other(
@@ -41,13 +47,22 @@ fn audit_with(
                 paths.target().file_name().unwrap().to_string_lossy()
             )),
             Err(Error::Io(e)) => {
-                return Err(Error::Other(format!(
-                    "audit cloned simulator open files: {e}"
-                )));
+                settling = is_changing(&e);
+                let e = format!("audit cloned simulator open files: {e}");
+                if !settling {
+                    return Err(Error::Other(e));
+                }
+                let seconds = started.elapsed().as_secs_f32();
+                Error::Other(format!("{e} (tried {attempt} times in {seconds:.1} s)"))
             }
             Err(e) => return Err(e),
         };
-        if attempt == 3 {
+        let give_up = if settling {
+            Instant::now() >= deadline
+        } else {
+            attempt >= 3
+        };
+        if give_up {
             return Err(error);
         }
         crate::simctl::pause(
@@ -55,6 +70,36 @@ fn audit_with(
         )?;
     }
     unreachable!()
+}
+
+/// What macOS answers for a process that is starting or exiting: it is listed,
+/// but its files can't be read. The next attempt reads all processes again, so
+/// none is ever skipped.
+fn is_changing(e: &io::Error) -> bool {
+    let inner = e.get_ref().and_then(|e| e.downcast_ref::<Unreadable>());
+    let code = inner.map_or(e.raw_os_error(), |u| u.error.raw_os_error());
+    e.kind() == io::ErrorKind::WouldBlock
+        || matches!(code, Some(libc::EINVAL | libc::ESRCH | libc::ENOENT))
+}
+
+#[derive(Debug)]
+struct Unreadable {
+    pid: i32,
+    what: &'static str,
+    error: io::Error,
+}
+
+impl std::fmt::Display for Unreadable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { pid, what, error } = self;
+        write!(f, "cannot read the {what} of process {pid}: {error}")
+    }
+}
+
+impl std::error::Error for Unreadable {}
+
+fn unreadable(pid: i32, what: &'static str, error: io::Error) -> Error {
+    io::Error::new(error.kind(), Unreadable { pid, what, error }).into()
 }
 
 fn check(paths: &Paths, pid: i32, path: &Path) -> Result<()> {
@@ -106,10 +151,11 @@ mod darwin {
     }
 
     fn files(pid: i32, visit: &mut Visit<'_>) -> Result<()> {
-        let dirs = info!(pid, PROC_PIDVNODEPATHINFO, 0, proc_vnodepathinfo)?;
+        let dirs = info!(pid, PROC_PIDVNODEPATHINFO, 0, proc_vnodepathinfo)
+            .map_err(|e| unreadable(pid, "folders", e))?;
         visit(pid, &path(&dirs.pvi_cdir))?;
         visit(pid, &path(&dirs.pvi_rdir))?;
-        for fd in records(pid)? {
+        for fd in records(pid).map_err(|e| unreadable(pid, "open files", e))? {
             crate::simctl::check_cancelled()?;
             if fd.proc_fdtype != libc::PROX_FDTYPE_VNODE as u32 {
                 continue;
@@ -117,7 +163,7 @@ mod darwin {
             match vnode(pid, fd.proc_fd) {
                 Ok((v, _)) => visit(pid, &path(&v))?,
                 Err(e) if matches!(e.raw_os_error(), Some(libc::EBADF | libc::ENOENT)) => continue,
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(unreadable(pid, "open files", e)),
             }
         }
         // File-backed mappings survive closing the descriptor.
@@ -135,7 +181,7 @@ mod darwin {
                 {
                     break;
                 }
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(unreadable(pid, "mapped files", e)),
             };
             if region.prp_vip.vip_path[0][0] != 0 {
                 visit(pid, &path(&region.prp_vip))?;
@@ -251,6 +297,70 @@ mod tests {
             Ok(true)
         });
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn a_process_that_is_starting_or_exiting_is_read_again() {
+        let (_t, paths) = fixture();
+        let soon = || Instant::now() + Duration::from_secs(10);
+        let exiting = || {
+            let e = io::Error::from_raw_os_error(libc::EINVAL);
+            Err(unreadable(100, "mapped files", e))
+        };
+        let mut attempts = 0;
+        audit_with(&paths, soon(), |visit| {
+            attempts += 1;
+            visit(99, paths.target())?;
+            if attempts < 5 { exiting() } else { Ok(true) }
+        })
+        .unwrap();
+        assert_eq!(attempts, 5);
+
+        // So is everything while another simulator is starting.
+        let mut attempts = 0;
+        audit_with(&paths, soon(), |visit| {
+            attempts += 1;
+            if attempts < 5 {
+                return Err(io::Error::from(io::ErrorKind::WouldBlock).into());
+            }
+            visit(99, paths.target())?;
+            Ok(true)
+        })
+        .unwrap();
+        assert_eq!(attempts, 5);
+
+        // It still has to become readable, and what it has open still counts.
+        let mut attempts = 0;
+        let e = audit_with(&paths, Instant::now() + Duration::from_secs(5), |_| {
+            attempts += 1;
+            exiting()
+        });
+        let e = e.unwrap_err().to_string();
+        assert!(e.contains("mapped files of process 100"), "{e}");
+        assert!(
+            attempts > 20 && e.contains(&format!("tried {attempts} times")),
+            "{e}"
+        );
+        let source = paths.test_source_paths().into_iter().next().unwrap();
+        let mut attempts = 0;
+        let e = audit_with(&paths, soon(), |visit| {
+            attempts += 1;
+            if attempts == 1 {
+                return exiting();
+            }
+            visit(100, &source)?;
+            Ok(true)
+        });
+        assert!(e.unwrap_err().to_string().contains("source simulator path"));
+        // Without permission there is nothing to wait for.
+        let mut attempts = 0;
+        let e = audit_with(&paths, soon(), |_| {
+            attempts += 1;
+            let e = io::Error::from_raw_os_error(libc::EACCES);
+            Err(unreadable(100, "open files", e))
+        });
+        assert!(e.is_err());
+        assert_eq!(attempts, 1);
     }
 
     #[test]

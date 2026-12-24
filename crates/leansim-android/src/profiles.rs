@@ -10,7 +10,7 @@ pub(crate) fn floor(api: u32) -> Option<u32> {
 }
 
 pub fn host_arch() -> Option<&'static str> {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
     {
         // An Intel binary can be running under Rosetta on Apple Silicon.
         let mut translated = 0i32;

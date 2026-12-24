@@ -16,7 +16,10 @@ pub(super) fn preslim(session: &Session, profile: &Profile) -> Result<usize> {
     if desired.is_empty() {
         return Ok(0);
     }
-    session.seed_store(&managed(&desired)?)
+    let added = session.seed_store(&managed(&desired)?)?;
+    let off = session.slimmable_only(session.stored_disabled()?);
+    session.remember(&off, &|_| {});
+    Ok(added)
 }
 
 struct Apple<'a> {

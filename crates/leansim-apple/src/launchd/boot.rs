@@ -3,11 +3,43 @@ use crate::{Error, Result};
 use std::time::{Duration, Instant};
 const SHUTDOWN: Duration = Duration::from_secs(30);
 
+/// Waits before trying a refused start again.
+const REFUSED: [Duration; 4] = if cfg!(test) {
+    [Duration::from_millis(1); 4]
+} else {
+    [
+        Duration::from_secs(5),
+        Duration::from_secs(15),
+        Duration::from_secs(30),
+        Duration::from_secs(45),
+    ]
+};
+
+/// macOS 27.4 refuses starts for up to about a minute after its simulator display service quit.
+/// Its log then says "Invalid connectionUUID", but simctl prints only code 22, invalid argument.
+fn is_refused(e: &Error) -> bool {
+    matches!(e, Error::Simctl { output, .. }
+        if output.contains("Invalid connectionUUID")
+            || (output.contains("NSPOSIXErrorDomain") && output.contains("code=22)")))
+}
+
 impl Session<'_> {
-    pub fn boot(&mut self) -> Result<()> {
+    pub fn boot(&mut self, report: super::Report) -> Result<()> {
         self.begin(self.timeouts.boot);
         if self.device.is_booted() {
             return Ok(());
+        }
+        match self.restore_lost() {
+            Ok(0) => {}
+            Ok(n) => report(&format!(
+                "Switched {n} services off again that a macOS update had switched on."
+            )),
+            Err(e) => {
+                self.check_cancelled()?;
+                report(&format!(
+                    "Booting without checking that it is still slim: {e}"
+                ));
+            }
         }
         self.ready(false, &mut false)
     }
@@ -15,8 +47,26 @@ impl Session<'_> {
         let d = &self.device;
         if !booted {
             self.confirm()?;
-            *attempted |= !self.limit(self.timeouts.boot).is_zero();
-            match self.run(&["boot", &d.udid], self.timeouts.boot) {
+            let before = *attempted;
+            let mut waits = REFUSED.iter();
+            let booted = loop {
+                *attempted |= !self.limit(self.timeouts.boot).is_zero();
+                match self.run(&["boot", &d.udid], self.timeouts.boot) {
+                    Err(e) if is_refused(&e) => {
+                        *attempted = before;
+                        let Some(&wait) = waits.next().filter(|w| self.limit(**w) == **w) else {
+                            break Err(e);
+                        };
+                        crate::simctl::pause(wait)?;
+                        // Someone else may have started it meanwhile.
+                        if self.confirm()?.state != "Shutdown" {
+                            break Ok(vec![]);
+                        }
+                    }
+                    other => break other,
+                }
+            };
+            match booted {
                 Ok(_) => {}
                 Err(Error::Simctl { output, .. })
                     if output.contains("already booted")

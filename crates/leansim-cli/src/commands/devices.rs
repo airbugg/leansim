@@ -45,7 +45,7 @@ pub fn run(command: DevicesCommand, ctx: &Context) -> CliResult {
                 return Err("list takes no arguments".into());
             }
             let devices = ctx.sets.list(&ctx.simctl)?;
-            let rows = summaries(
+            let mut rows = summaries(
                 devices,
                 booted,
                 json,
@@ -53,6 +53,13 @@ pub fn run(command: DevicesCommand, ctx: &Context) -> CliResult {
                 |ids| measure_many(&ctx.sets, &ctx.simctl, ids),
             );
             check_cancelled()?;
+            for row in &mut rows {
+                match ctx.session(&row.device).and_then(|s| s.lost_services()) {
+                    Ok(n) => row.lost_services = n,
+                    Err(e) if row.status_error.is_empty() => row.status_error = e.to_string(),
+                    Err(_) => {}
+                }
+            }
             if json {
                 return print_json(&rows);
             }
@@ -134,12 +141,18 @@ struct Summary {
     #[serde(skip_serializing_if = "Option::is_none")]
     managed_disabled: Option<usize>,
     managed_total: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    lost_services: usize,
     #[serde(skip_serializing_if = "String::is_empty")]
     status_error: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     memory: Option<Measurement>,
     #[serde(skip_serializing_if = "String::is_empty")]
     memory_error: String,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 fn summaries(
@@ -184,6 +197,7 @@ fn summaries(
                 device,
                 managed_disabled: None,
                 managed_total: 0,
+                lost_services: 0,
                 status_error: String::new(),
                 memory,
                 memory_error,
@@ -246,6 +260,9 @@ impl Summary {
             d.udid,
             truncate(&d.name, 22)
         );
+        if self.lost_services > 0 {
+            write!(line, " · {} services on again", self.lost_services).unwrap();
+        }
         if !d.set_token().is_empty() {
             write!(line, "  ({})", d.set).unwrap();
         }
@@ -517,6 +534,24 @@ mod tests {
     "managedTotal": 173,
     "memoryError": "memory \u0026 error""#
         ));
+    }
+
+    #[test]
+    fn list_shows_a_simulator_that_lost_its_slimming() {
+        let phone = device("A", "Shutdown", Platform::Ios, "26.5");
+        let mut rows = summaries(vec![phone], false, false, |_| panic!(), |_| panic!());
+        assert!(!serde_json::to_string(&rows).unwrap().contains("lost"));
+        rows[0].lost_services = 173;
+        assert!(
+            rows[0]
+                .line()
+                .ends_with(" shutdown · 173 services on again")
+        );
+        assert!(
+            serde_json::to_string(&rows)
+                .unwrap()
+                .contains(r#""lostServices":173"#)
+        );
     }
 
     #[test]

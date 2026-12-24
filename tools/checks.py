@@ -8,13 +8,23 @@ OLDEST = re.search(r'^rust-version = "(.*)"$', (Path(__file__).parents[1] / "Car
 MAC = "aarch64-apple-darwin"
 FOR_MAC = [] if sys.platform == "darwin" else ["--target", MAC]
 
-TOOLS = {"rust": ["cargo", "--version", "--verbose"], "python": [sys.executable, "--version"]}
+TOOLS = {"rust": ["cargo", "--version", "--verbose"], "python": [sys.executable, "--version"],
+         "xcode": ["xcodebuild", "-version"]}
 FORMATTERS = {".rs": ["rustfmt", "--edition", "2024"]}
 LINT = "clippy"
 
 
 def cargo(name, *run, **more):
     return {"name": name, "lane": "cargo", "inputs": RUST, "tools": ["rust"], "run": list(run), **more}
+
+
+LEANSIM = "target/release/leansim"
+
+
+def on_simulators(name, folder, *run):
+    return {"name": name, "lane": "alone", "inputs": ["Cargo.toml", "Cargo.lock", folder, "crates"],
+            "tools": ["rust", "xcode"], "only": "darwin", "before": "merge",
+            "run": [["mkdir", "-p", "target"], ["cargo", "build", "--release", "--locked", "-p", "leansim-cli"], *run]}
 
 
 CHECKS = [
@@ -41,4 +51,17 @@ CHECKS = [
      "run": [[sys.executable, "setup/test_setup.py"]], "only": "darwin"},
     {"name": "check script", "inputs": ["tools/check.py", "tools/test_check.py"], "tools": ["python"],
      "run": [[sys.executable, "tools/test_check.py"]]},
+    {"name": "pool script", "inputs": ["tests/pool"], "tools": ["python"], "before": "merge",
+     "run": [[sys.executable, "tests/pool/test_accept.py"]]},
+    {"name": "build script", "inputs": ["tests/build"], "tools": ["python"], "before": "merge",
+     "run": [[sys.executable, "tests/build/test_accept.py"]]},
+    # Alone, because builds would raise the memory pressure that they check.
+    on_simulators("pool on simulators", "tests/pool",
+                  [sys.executable, "tests/pool/accept.py", LEANSIM, "--max", "2", "--keep-going", "--out", "target/pool.json"]),
+    # It exits with 0 also when it had to leave something out.
+    on_simulators("build with Xcode", "tests/build",
+                  [sys.executable, "tests/build/accept.py", "--leansim", LEANSIM, "--logs", "target/build-logs",
+                   "--out", "target/build.json"],
+                  [sys.executable, "-c", "import json, sys; verdict = json.load(open('target/build.json'))['verdict']; "
+                   "sys.exit(verdict != 'passed' and f'verdict: {verdict}')"]),
 ]

@@ -114,6 +114,30 @@ fn clears_only_generated_stores_and_system_caches() {
         assert_eq!(fs::read_to_string(data.join(file)).unwrap(), "keep")
     }
 }
+
+#[test]
+fn keeps_an_app_database_it_can_move_to_the_clone() {
+    let database =
+        |id: &str| app_database::tests::database(format!("/{id}/data/App.app").as_bytes());
+    for (other, kept) in [
+        (None, true),
+        (Some("com.apple.LaunchServices-1-v2.csstore-wal"), false),
+        (Some("com.apple.LaunchServices-2-v2.csstore"), false),
+    ] {
+        let (_t, p) = fixture();
+        let lsd = p.target.join("data/var/db/lsd");
+        let store = lsd.join("com.apple.LaunchServices-1-v2.csstore");
+        seed(&store, "");
+        fs::write(&store, database(SOURCE)).unwrap();
+        if let Some(other) = other {
+            seed(&lsd.join(other), "x");
+        }
+        p.sanitize().unwrap();
+        assert_eq!(fs::read(&store).ok(), kept.then(|| database(TARGET)));
+        assert_eq!(lsd.read_dir().unwrap().count(), usize::from(kept));
+    }
+}
+
 #[test]
 fn refuses_unknown_source_links_and_hard_links() {
     let (_t, p) = fixture();

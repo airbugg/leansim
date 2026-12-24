@@ -78,6 +78,19 @@ pub fn text(ini: &Ini, key: &str) -> Option<String> {
     ini.get(key).filter(|s| valid_name(s)).cloned()
 }
 
+pub fn image_fields(ini: &Ini) -> impl Iterator<Item = &String> {
+    ["tag.id", "tag.ids", "image.sysdir.1"]
+        .into_iter()
+        .filter_map(move |key| ini.get(key))
+}
+
+pub fn is_atd(ini: &Ini) -> bool {
+    image_fields(ini)
+        .chain(ini.get("disk.systemPartition.initPath"))
+        .flat_map(|s| s.split([',', ';', '/', ' ']))
+        .any(|tag| matches!(tag, "aosp_atd" | "google_atd"))
+}
+
 pub fn valid_name(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 255

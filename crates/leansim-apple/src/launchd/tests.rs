@@ -52,6 +52,11 @@ struct State {
     runtime_lists: usize,
     slow_batch: bool,
     fail_ready: bool,
+    fail_boot: bool,
+    /// Starts that macOS refuses before it accepts one.
+    refusals: usize,
+    /// Another tool starts the simulator after a refusal.
+    started_by_others: bool,
     fail_shutdown: bool,
     interrupt_shutdown: bool,
     missing: Labels,
@@ -226,6 +231,17 @@ impl Runner for Fake {
             return Err(e);
         }
         match cmd {
+            ["boot", _] if s.refusals > 0 => {
+                s.refusals -= 1;
+                if s.started_by_others {
+                    s.device_state = "Booting".into();
+                }
+                return Err(failure(
+                    22,
+                    "An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=22):\nThe operation couldn’t be completed.",
+                ));
+            }
+            ["boot", _] if s.fail_boot => return Err(failure(1, "no space left on device")),
             ["boot", _] => {}
             ["bootstatus", _, _] => {
                 s.device_state = "Booted".into();
@@ -614,7 +630,7 @@ fn replacement_at_same_path_invalidates_pending_mutations() {
     let dir = &session.device.data_path;
     f.root.move_aside(dir);
     seed(&dir.join("new"), "");
-    assert!(session.boot().is_err());
+    assert!(session.boot(NOOP).is_err());
     assert!(session.shutdown().is_err());
     assert!(
         session
@@ -767,4 +783,30 @@ mod configuration;
 mod disk_cleanup;
 mod legacy_undo;
 mod live_services;
+mod lost_list;
 mod only_set;
+
+#[test]
+fn a_refused_start_is_tried_again() {
+    for (refusals, starts, ok) in [(0, 1, true), (4, 5, true), (9, 5, false)] {
+        let f = Fake::new();
+        f.state().refusals = refusals;
+        let result = f.session("Shutdown").boot(NOOP);
+        assert_eq!((f.count("boot"), result.is_ok()), (starts, ok));
+        if let Err(e) = result {
+            assert!(e.to_string().contains("code=22"), "{e}");
+        }
+    }
+    let f = Fake::new();
+    f.state().refusals = 1;
+    f.state().started_by_others = true;
+    let mut attempted = false;
+    f.session("Shutdown").ready(false, &mut attempted).unwrap();
+    assert_eq!((f.count("boot"), f.count("bootstatus")), (1, 1));
+    assert!(!attempted, "not ours to shut down again");
+
+    let f = Fake::new();
+    f.state().fail_boot = true;
+    assert!(f.session("Shutdown").boot(NOOP).is_err());
+    assert_eq!(f.count("boot"), 1, "any other failure is final");
+}

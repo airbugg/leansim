@@ -22,6 +22,12 @@ use leansim_host::runner::{self, Budget};
 use runner::{WAIT_DELAY, has_exited};
 
 use cache::{Cache, Selection};
+
+/// The version of the selected Xcode, read from its bundle without starting a tool.
+pub fn selected_xcode_version() -> Option<String> {
+    Selection::current()?.version()
+}
+
 pub use leansim_host::cancel::*;
 
 #[cfg(test)]

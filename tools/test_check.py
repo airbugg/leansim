@@ -74,6 +74,18 @@ class CheckTest(unittest.TestCase):
         self.assertIn("passed  slow one", out)
         self.assertNotIn("quick one", out)
 
+    def test_should_leave_the_simulators_for_a_second_run(self):
+        self.write("tools/checks.py", CHECKS + 'CHECKS.append(has_good("boots", "s.txt", lane="alone", before="merge"))\n')
+        self.commit()
+        out = self.check("--no-simulators").stdout
+        self.assertEqual(out.count("passed  "), 3)
+        self.assertIn("Still to run, on simulators: boots", out)
+        self.assertNotIn("Everything has passed", out)
+        out = self.check().stdout
+        self.assertEqual(out.count("passed  "), 1)
+        self.assertIn("passed  boots", out)
+        self.assertIn("Everything has passed", out)
+
     def test_should_not_remember_a_failure(self):
         self.write("q.txt", "bad")
         self.commit()
@@ -152,6 +164,15 @@ class CheckTest(unittest.TestCase):
         self.check("--hooks")
         self.assertIn("not there", self.push("refs/heads/main").stderr)
         self.assertEqual(hook.read_text().count("--pre-push"), 1)
+
+    def test_should_leave_hooks_alone_that_other_repositories_share(self):
+        shared = self.tmp / "shared"
+        shared.mkdir()
+        (shared / "pre-push").write_text("#!/bin/sh\n")
+        self.sh("git", "config", "core.hooksPath", str(shared))
+        self.assertIn("No git hooks added", self.check("--hooks").stdout)
+        self.assertEqual([p.name for p in shared.iterdir()], ["pre-push"])
+        self.assertEqual((shared / "pre-push").read_text(), "#!/bin/sh\n")
 
     def test_should_merge_only_the_commit_that_passed(self):
         self.sh("git", "push", "-q", "origin", "HEAD:main")

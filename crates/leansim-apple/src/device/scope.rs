@@ -268,7 +268,7 @@ mod tests {
         });
         for err in [
             sets.list(&tool).unwrap_err(),
-            sets.check_measurement(ID, false, None, |t| tool.list_devices(t))
+            sets.check_measurement(ID, false, |t| tool.list_devices(t))
                 .unwrap_err(),
         ] {
             assert!(err.to_string().contains("outside --only-set"));

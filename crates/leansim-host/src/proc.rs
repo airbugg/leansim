@@ -20,6 +20,18 @@ pub fn pids() -> io::Result<Vec<Pid>> {
     })
 }
 
+pub fn pid_listed(pid: Pid) -> io::Result<bool> {
+    let pids = list_pids(|ids| {
+        let bytes = i32::try_from(size_of_val(ids)).map_err(io::Error::other)?;
+        let buf = ids.as_mut_ptr().cast();
+        // SAFETY: the pid_t slice covers exactly the supplied byte count.
+        let n = proc_call(|| unsafe { libc::proc_listallpids(buf, bytes) })?;
+        // Unlike proc_listpids, proc_listallpids returns a count of PIDs.
+        Ok(n as usize)
+    })?;
+    Ok(pids.contains(&pid))
+}
+
 fn list_pids(mut list: impl FnMut(&mut [Pid]) -> io::Result<usize>) -> io::Result<Vec<Pid>> {
     let mut ids = vec![0; 2048];
     loop {
@@ -266,7 +278,56 @@ pub fn usage(pid: Pid) -> io::Result<Usage> {
     })
 }
 
-fn sysctl<'a>(mib: &mut [i32], buf: &'a mut [u8]) -> io::Result<&'a [u8]> {
+/// `struct proc_regioninfo` of <sys/proc_info.h>.
+#[repr(C)]
+#[derive(Default)]
+struct Region {
+    head: [u32; 4],
+    offset: u64,
+    behavior: [u32; 3],
+    resident: u32,
+    now_private: u32,
+    swapped: u32,
+    counts: [u32; 8],
+    address: u64,
+    size: u64,
+}
+
+/// Memory in use, compressed pages included, from the process's own memory map. An emulator's guest
+/// memory is also mapped by the hypervisor, and `ri_phys_footprint` counts it a second time there.
+/// Never more than `ri_phys_footprint`.
+pub fn memory(pid: Pid) -> io::Result<u64> {
+    const PROC_PIDREGIONINFO: libc::c_int = 7;
+    let len = size_of::<Region>() as libc::c_int;
+    let total = usage(pid)?.bytes;
+    let (mut pages, mut at) = (0, 0);
+    loop {
+        let mut r = Region::default();
+        // SAFETY: the buffer and byte length match PROC_PIDREGIONINFO.
+        let n =
+            unsafe { libc::proc_pidinfo(pid, PROC_PIDREGIONINFO, at, (&raw mut r).cast(), len) };
+        if n != len {
+            // Past the last region. After any other error the sum is too small.
+            if io::Error::last_os_error().raw_os_error() != Some(libc::EINVAL) {
+                return Ok(total);
+            }
+            break;
+        }
+        pages += u64::from(r.resident) + u64::from(r.swapped);
+        at = match r.address.checked_add(r.size) {
+            Some(next) if next > at => next,
+            _ => break,
+        };
+    }
+    // SAFETY: no pointers.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
+    Ok(match pages * page {
+        0 => total, // the regions can't be read
+        bytes => bytes.min(total),
+    })
+}
+
+pub(crate) fn sysctl<'a>(mib: &mut [i32], buf: &'a mut [u8]) -> io::Result<&'a [u8]> {
     let mut len = buf.len();
     // SAFETY: both slice lengths match their pointers; null newp requests only a read.
     let rc = unsafe {
@@ -282,7 +343,8 @@ fn sysctl<'a>(mib: &mut [i32], buf: &'a mut [u8]) -> io::Result<&'a [u8]> {
     if rc != 0 {
         return Err(io::Error::last_os_error());
     }
-    Ok(&buf[..len])
+    buf.get(..len)
+        .ok_or_else(|| io::Error::other("invalid sysctl result size"))
 }
 
 pub fn os_build() -> io::Result<String> {
@@ -382,6 +444,18 @@ pub fn vnode_path(v: &libc::vnode_info_path) -> std::path::PathBuf {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn memory_follows_what_a_process_uses() {
+        let pid = std::process::id() as super::Pid;
+        assert_eq!(size_of::<super::Region>(), 96);
+        let before = super::memory(pid).unwrap();
+        let block = std::hint::black_box(vec![1u8; 256 << 20]);
+        let after = super::memory(pid).unwrap();
+        assert!(before > 0 && after <= super::usage(pid).unwrap().bytes);
+        assert!(after >= before + (128 << 20), "{before} {after}");
+        drop(block);
+    }
+
     use super::*;
 
     #[test]
@@ -504,6 +578,7 @@ mod tests {
     #[test]
     fn self_accounting() {
         let pid = std::process::id() as Pid;
+        assert!(pid_listed(pid).unwrap());
         let first = usage(pid).unwrap();
         assert!(first.bytes > 0);
         assert!(info(pid).unwrap().parent > 0);

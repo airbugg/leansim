@@ -133,15 +133,8 @@ impl Sampler {
         let mut snapshot = Snapshot::new();
         for &id in udids {
             let pid = roots.pid(id);
-            // Reuse this snapshot for each scoped check; a failed capture leaves
-            // each check free to take its own, as before.
             let root = sets
-                .check_measurement(
-                    id,
-                    pid.is_err(),
-                    roots.failure.is_none().then_some(&roots),
-                    |token| simctl.list_devices(token),
-                )
+                .check_measurement(id, pid.is_err(), |token| simctl.list_devices(token))
                 .and(pid);
             let rows = root.and_then(|root| {
                 measure_tree(id, &table.tree(root), |pid| {
@@ -203,6 +196,8 @@ pub(crate) struct Roots {
     bridges: HashSet<Pid>,
     starts: HashMap<Pid, (u64, u64)>,
     failure: Option<String>,
+    /// The failure can pass: a launchd_sim could not be identified yet.
+    unsettled: bool,
 }
 
 impl Roots {
@@ -243,16 +238,29 @@ impl Roots {
 }
 
 pub(crate) fn still_alive(pid: Pid, original: Info) -> io::Result<bool> {
-    match check_identity(pid, original) {
-        Ok(()) => Ok(true),
+    match proc::info(pid) {
+        Ok(current) => same_process(original, current),
         Err(e) if exited(&e) => Ok(false),
         Err(e) => Err(e),
     }
 }
 
+/// A live process can get another parent or, by exec, another role.
+fn same_process(original: Info, current: Info) -> io::Result<bool> {
+    if original.start.is_none() || current.start.is_none() {
+        return Err(io::Error::from_raw_os_error(libc::EPERM));
+    }
+    Ok(original.start == current.start)
+}
+
+/// Fails with `WouldBlock` while some simulator is starting or exiting, as this
+/// one can't be told apart from it yet.
 pub(crate) fn audit_tree(id: &str) -> Result<Option<Vec<(Pid, Info)>>> {
     let table = Table::capture()?;
     let roots = table.launchd_roots();
+    if let (Some(why), true) = (&roots.failure, roots.unsettled) {
+        return Err(io::Error::new(io::ErrorKind::WouldBlock, why.clone()).into());
+    }
     if roots.alive_udid(id) == Some(false) {
         return Ok(None);
     }
@@ -302,6 +310,7 @@ impl Table {
     fn roots(&self, read: impl Fn(Pid) -> io::Result<String>) -> Roots {
         let uid = proc::uid();
         let mut roots = Roots::default();
+        let mut ambiguous = false;
         for (&pid, info) in &self.nodes {
             if !info.launchd || info.uid != uid {
                 continue;
@@ -312,15 +321,21 @@ impl Table {
                         roots.starts.insert(pid, start);
                     }
                     if roots.ids.insert(id, pid).is_some() {
-                        roots.failure = Some("ambiguous launchd_sim identity".into());
+                        ambiguous = true;
                     }
                     if self.children.get(&pid).into_iter().flatten().any(|child| {
                         let c=self.nodes[child];
                         c.bridge && c.uid==uid && matches!((info.start,c.start),(Some(parent),Some(start)) if start>=parent)
                     }) {roots.bridges.insert(pid);}
                 }
+                // One process with the logs of two simulators.
+                Err(e) if e.kind() == io::ErrorKind::InvalidData => ambiguous = true,
                 Err(e) => roots.failure = Some(format!("identify launchd_sim {pid}: {e}")),
             }
+        }
+        roots.unsettled = roots.failure.is_some() && !ambiguous;
+        if ambiguous {
+            roots.failure = Some("ambiguous launchd_sim identity".into());
         }
         roots
     }
@@ -396,9 +411,83 @@ pub fn disk_bytes(device: &Device) -> Option<u64> {
     crate::disk::device_disk_usage(device).ok().map(|m| m.bytes)
 }
 
+/// Bytes of each booted simulator, by the start time of its launchd.
+pub(crate) fn simulators() -> io::Result<HashMap<(u64, u64), u64>> {
+    let table = Table::capture()?;
+    let mut all = HashMap::new();
+    let mut seen = HashSet::new();
+    for (&root, info) in &table.nodes {
+        if info.launchd {
+            let mut bytes = 0;
+            for pid in table.tree(root) {
+                if seen.insert(pid) {
+                    let usage = proc::usage(pid)
+                        .and_then(|u| check_identity(pid, table.nodes[&pid]).map(|()| u));
+                    match usage {
+                        Ok(usage) => bytes += usage.bytes,
+                        // It ended meanwhile.
+                        Err(e) if e.raw_os_error() == Some(libc::ESRCH) => (),
+                        // Without it the sum would be too small.
+                        Err(e) => return Err(e),
+                    }
+                }
+            }
+            if let Some(start) = info.start {
+                all.insert(start, bytes);
+            }
+        }
+    }
+    Ok(all)
+}
+
+/// Bytes of the processes of each root that still runs, without the ones to leave out. Roots and
+/// the others are given by PID and start time.
+pub(crate) fn trees(
+    roots: &[(Pid, (u64, u64))],
+    without: &HashSet<(u64, u64)>,
+) -> io::Result<Vec<Option<u64>>> {
+    let table = Table::capture()?;
+    let start = |pid| table.nodes.get(&pid).and_then(|i: &Info| i.start);
+    let sum = |&(root, since): &(Pid, _)| {
+        (start(root) == Some(since)).then(|| {
+            let tree = table.tree(root).into_iter();
+            let counted = tree.filter(|&p| start(p).is_some_and(|s| !without.contains(&s)));
+            // One that has just ended, or that can't be read, only makes the sum smaller.
+            counted
+                .filter_map(|p| {
+                    let bytes = proc::usage(p).ok()?.bytes;
+                    // Another process may have this PID by now.
+                    (proc::start_time(p).ok() == start(p)).then_some(bytes)
+                })
+                .sum()
+        })
+    };
+    Ok(roots.iter().map(sum).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tree_counts_its_processes_and_leaves_out_others() {
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", "/bin/sleep 30 & wait"])
+            .spawn()
+            .unwrap();
+        let root = child.id() as Pid;
+        let start = proc::start_time(root).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let all = trees(&[(root, start), (root, (1, 0))], &HashSet::new()).unwrap();
+        let rest = trees(&[(root, start)], &[start].into()).unwrap();
+        for pid in Table::capture().unwrap().tree(root).into_iter().rev() {
+            // SAFETY: processes that this test started.
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+        }
+        child.wait().unwrap();
+        assert_eq!(all[1], None, "another process with this PID");
+        assert!(rest[0] > Some(0) && all[0] > rest[0], "{all:?} {rest:?}");
+    }
 
     fn node(parent: Pid, start: u64) -> Info {
         Info {
@@ -475,6 +564,56 @@ mod tests {
             assert_eq!(unknown.alive_udid("other"), None);
             assert!(unknown.pid("ABC").is_err());
         }
+    }
+
+    #[test]
+    fn a_simulator_that_is_starting_only_unsettles_the_others() {
+        let mut t = Table::default();
+        for pid in [10, 20, 30] {
+            let launchd = true;
+            t.insert(
+                pid,
+                Info {
+                    launchd,
+                    ..node(1, 1)
+                },
+            );
+        }
+        let starting = || Err(io::Error::other("no launchd_sim log yet"));
+        let roots = t.roots(|pid| match pid {
+            10 => Ok("ABC".into()),
+            20 => Ok("DEF".into()),
+            _ => starting(),
+        });
+        assert!(roots.unsettled && roots.failure.is_some());
+        // Two with the same identity stay a failure, whatever else is starting.
+        let roots = t.roots(|pid| match pid {
+            30 => starting(),
+            _ => Ok("ABC".into()),
+        });
+        assert!(!roots.unsettled);
+        assert!(roots.failure.unwrap().contains("ambiguous"));
+        let roots = t.roots(|pid| match pid {
+            30 => starting(),
+            _ => Err(io::ErrorKind::InvalidData.into()),
+        });
+        assert!(!roots.unsettled);
+        assert!(roots.failure.unwrap().contains("ambiguous"));
+    }
+
+    #[test]
+    fn a_process_with_a_new_parent_or_role_is_still_the_same() {
+        let bridge = Info {
+            bridge: true,
+            ..node(1, 5)
+        };
+        assert!(same_process(node(10, 5), bridge).unwrap());
+        assert!(!same_process(node(10, 5), node(10, 6)).unwrap());
+        let unknown = Info {
+            start: None,
+            ..node(10, 5)
+        };
+        assert!(same_process(node(10, 5), unknown).is_err());
     }
 
     #[test]

@@ -26,8 +26,11 @@ for target in aarch64-apple-darwin x86_64-apple-darwin; do
   cargo build --release --locked -p leansim-cli --target "$target"
 done
 lipo -create target/aarch64-apple-darwin/release/leansim target/x86_64-apple-darwin/release/leansim -output "$out/leansim"
-# TODO: Developer ID signing and notarization require the owner's certificate.
-codesign --force -s - "$out/leansim"
+if [ -n "${APPLE_CERTIFICATE:-}" ]; then
+  tools/sign-mac.sh "$out/leansim"
+else
+  codesign --force -s - "$out/leansim"
+fi
 codesign --verify --strict --all-architectures "$out/leansim"
 "$out/leansim" version | grep -F "build $version (commit $commit)"
 cp NOTICE "$out/"

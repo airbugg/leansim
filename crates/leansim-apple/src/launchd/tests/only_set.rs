@@ -14,7 +14,7 @@ fn scoped_launchd_and_disk_commands_never_leave_the_pool() {
     });
     let session = || Session::find_for_mutation(&tool, &sets, ID, timeouts).unwrap();
     let profile = profile(&[A]);
-    session().boot().unwrap();
+    session().boot(NOOP).unwrap();
     assert!(session().shutdown_if_booted().unwrap());
     session().configure(Some(&profile), false, NOOP).unwrap();
     assert_eq!(f.state().disabled, labels(&[A]));

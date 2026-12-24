@@ -1,7 +1,7 @@
 use serde_json::Value;
 use std::process::Command;
 
-// Only profiles and argument parsing are independent of the account's AVD directories.
+// Catalogs, profiles and argument parsing are independent of the account's AVD directories.
 #[test]
 fn isolated_android_cli() {
     let run = |args: &[&str]| {
@@ -19,7 +19,19 @@ fn isolated_android_cli() {
     let profiles: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(profiles[1]["gpu"], "software");
     assert_eq!(profiles[2]["images"][0], "aosp_atd");
-    for cmd in ["list", "doctor", "measure"] {
+    let output = run(&["categories"]);
+    assert!(output.status.success());
+    let categories: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    let aggressive = categories
+        .iter()
+        .find(|c| c["name"] == "aggressive")
+        .unwrap();
+    assert_eq!(aggressive["default"], false);
+    assert_eq!(aggressive["packages"][0], "com.android.vending");
+    let warning = aggressive["warning"].as_str().unwrap();
+    assert!(warning.contains("Chrome and the Play Store"));
+    assert!(warning.contains("Custom Tabs, browser intents and Play-backed GMS APIs"));
+    for cmd in ["list", "doctor", "measure", "on", "off", "status"] {
         assert!(!run(&[cmd, "--not-an-option"]).status.success());
     }
 }

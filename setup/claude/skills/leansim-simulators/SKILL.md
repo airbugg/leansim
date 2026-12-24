@@ -5,14 +5,16 @@ description: Use for ANY iOS simulator or Android emulator work (create, boot, s
 
 # Simulators and emulators with leansim
 
-leansim saves memory by turning off background services an iOS simulator doesn't need. It also reports on
-Android emulators. Never use `simslim`; a hook blocks it.
+leansim saves memory by turning off background services an iOS simulator doesn't need. It also slims and
+starts Android emulators. Never use `simslim`; a hook blocks it.
 
 ## Rules
 
 - **Boot or change only simulators you created in this session.** `boot`, `on`, `off`, `enable`, `disable`,
-  `disk-clean`, `shutdown`, `erase` and `delete` all start or change a simulator, and `on`, `off` and `disk-clean` can also restart it
-  or shut it down. For any other simulator, ask the user first. Reading (`list`, `status`, `measure`, `top`,
+  `restore`, `disk-clean`, `repair-clone`, `rename`, `shutdown`, `erase` and `delete` all start or change a simulator, and `on`, `off`
+  and `disk-clean` can also restart it or shut it down. `clone` boots the original and shuts it down to copy it, and
+  `pool up` needs an original that is shut down. `pool reset` and `pool down` delete copies, so use them only on your own pool.
+  The same goes for Android: `android start`, `stop`, `on`, `off`, `template prepare` and `pool`. For any other simulator, ask the user first. Reading (`list`, `status`, `measure`, `top`,
   `size`, `disk-plan`, `doctor`) is always fine.
 - Always pass an exact UDID, never `booted`, `all` or a name.
 - Run `leansim watch` only with `--only-set <folder>` on a device set you created, for example with
@@ -55,14 +57,15 @@ Other everyday commands:
 ```sh
 leansim list --booted                               # drop --booted for all
 leansim boot <udid>                                 # start a slim simulator that is shut down
+leansim restore <udid>                              # after a macOS update: make it slim again. Without a UDID: all
 leansim enable <udid> icloud                        # turn a group on now, without a restart
 leansim disable <udid> icloud                       # and off again
 leansim measure <udid>                              # memory of one simulator
 leansim top --json                                  # memory and CPU of all booted ones
 ```
 
-Reset between runs. Erasing also removes the slimming, so run `on` again **with the same `--except` flags as
-before** (on iOS before 18.5, boot first and add `--no-reboot`):
+Reset between runs. An erased simulator can stay slim (it did on iOS 27.2), but don't count on it: run `on` again **with the
+same `--except` flags as before** (on iOS before 18.5, boot first and add `--no-reboot`):
 
 ```sh
 leansim shutdown <udid>
@@ -89,5 +92,15 @@ leansim android doctor                              # finds slow or unsuitable s
 
 Profiles cover API levels 34 to 37. For another level, use the project's own launch settings with an explicit
 `-gpu host`. Otherwise launch with the flags printed for `ci` (tests) or `dev` (interactive). A hook blocks launches without `-gpu`,
-because a windowless emulator can otherwise fall back to slow software graphics. leansim only reads from
-emulators, through the adb server that is already running.
+because a windowless emulator can otherwise fall back to slow software graphics.
+
+On an emulator you started for this task, or when the user asks:
+
+```sh
+leansim android start <avd> --profile ci --wait     # start it with those flags
+leansim android on <serial>                         # turn off system apps; `android off` brings them back
+leansim android stop <serial>
+```
+
+`android template prepare` turns off apps in the AVD itself and saves over its Quick Boot state. Ask the user first, or use
+an AVD you created. All of these except `stop` use the adb server that is already running.

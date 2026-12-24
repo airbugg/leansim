@@ -172,13 +172,10 @@ impl DeviceSets {
         self.other_sets(set, id).is_empty()
     }
 
-    /// `roots` is the snapshot being measured. It only proves the boot for a
-    /// read-only measurement and must never authorize a mutation.
     pub(crate) fn check_measurement(
         &self,
         id: &str,
         unknown: bool,
-        roots: Option<&crate::measure::Roots>,
         mut list: impl FnMut(&str) -> Result<Vec<u8>>,
     ) -> Result<()> {
         self.validate()?;
@@ -191,7 +188,7 @@ impl DeviceSets {
                 // also needs a verified boot in one of the selected roots.
                 if self.only.is_some() {
                     return self
-                        .read_set(token, Some(id), roots)
+                        .read_set(token, Some(id))
                         .is_some_and(|rows| matches!(rows.as_slice(), [d] if d.is_booted()));
                 }
                 files::set_root(token)
@@ -220,16 +217,11 @@ impl DeviceSets {
         }
     }
 
-    fn read_set(
-        &self,
-        token: &str,
-        id: Option<&str>,
-        roots: Option<&crate::measure::Roots>,
-    ) -> Option<Vec<Device>> {
+    fn read_set(&self, token: &str, id: Option<&str>) -> Option<Vec<Device>> {
         if std::env::var_os("DEVELOPER_DIR").is_some_and(|v| !v.is_empty()) {
             return None;
         }
-        let devices = files::read(token, id, roots)?;
+        let devices = files::read(token, id)?;
         for d in &devices {
             self.check_path(d).ok()?;
             if !self.unique_on_disk(token, &d.udid) {
@@ -330,7 +322,7 @@ fn discover(
     id: Option<&str>,
 ) -> Result<Vec<Device>> {
     simctl.ensure_available()?;
-    if let Some(devices) = sets.read_set(token, id, None) {
+    if let Some(devices) = sets.read_set(token, id) {
         return Ok(devices);
     }
     let out = simctl.list_devices(token)?;
@@ -722,10 +714,10 @@ mod tests {
             only: None,
         };
         t.write(&format!("first/{ID}/data/marker"), "");
-        sets.check_measurement(ID, false, None, |_| panic!("unique"))
+        sets.check_measurement(ID, false, |_| panic!("unique"))
             .unwrap();
         let err = sets
-            .check_measurement(ID, true, None, |token| {
+            .check_measurement(ID, true, |token| {
                 Ok(if token == first {
                     simctl_response(ID, "Shutdown", true)
                 } else {
@@ -736,7 +728,7 @@ mod tests {
         assert!(err.to_string().contains("does not appear to be booted"));
         t.write(&format!("other/{ID}/data/marker"), "");
         let err = sets
-            .check_measurement(ID, false, None, |_| Ok(simctl_response(ID, "Booted", true)))
+            .check_measurement(ID, false, |_| Ok(simctl_response(ID, "Booted", true)))
             .unwrap_err();
         assert!(err.to_string().contains("ambiguous"));
     }

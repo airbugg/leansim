@@ -3,6 +3,7 @@
 // clippy.toml bans file writes outside fs_writes; test fixtures may write freely.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+pub mod build;
 pub mod device;
 pub mod disk;
 pub mod error;
@@ -16,3 +17,4 @@ pub mod watch;
 pub use device::{Device, DeviceSets};
 pub use error::{Error, Result};
 pub use simctl::Simctl;
+pub mod queue;

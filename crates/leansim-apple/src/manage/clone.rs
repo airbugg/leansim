@@ -37,9 +37,13 @@ pub(super) fn profile(disabled: &crate::launchd::Labels) -> Profile {
 
 // The only constructor takes the output and full preflight snapshot of the
 // same successful clone command. Repair never owns a rollback target.
-struct Created(String);
+pub(super) struct Created(String);
 impl Created {
-    fn run(op: &Operation<'_>, source: &Device, name: &str) -> Result<Self> {
+    pub(super) fn id(&self) -> &str {
+        &self.0
+    }
+
+    pub(super) fn run(op: &Operation<'_>, source: &Device, name: &str) -> Result<Self> {
         let (bytes, before) = op.mutate(source, &["clone", &source.udid, name])?;
         let text = String::from_utf8_lossy(&bytes);
         let id = text.trim();
@@ -61,11 +65,49 @@ impl Created {
         }
         Ok(Self(id.into()))
     }
+}
 
-    fn lookup(&self, op: &Operation<'_>, source: &Device) -> Result<Listing> {
-        let list = op.mutation_listing(source, &self.0)?;
-        let (_, d) = list.raw(&self.0)?;
-        op.pin(
+/// Delete one clone. `check` sees the listing taken just before each change.
+pub(super) fn delete_clone(
+    op: &Operation<'_>,
+    source: &Device,
+    id: &str,
+    check: &dyn Fn(&Listing) -> Result<()>,
+) -> Result<()> {
+    if source.udid.eq_ignore_ascii_case(id) {
+        return Err(Error::Other(DISTINCT.into()));
+    }
+    let lookup = || {
+        let list = op.lookup(source, id)?;
+        check(&list)?;
+        Ok::<_, Error>(list)
+    };
+    let list = lookup()?;
+    // Only use the normal shutdown helper when its device.plist path is trusted.
+    let mut stop = Ok(());
+    if let Ok(d) = list.find(&source.set, id)
+        && d.data_path.ends_with(Path::new(&d.udid).join("data"))
+        && d.data_path.is_absolute()
+    {
+        stop = op.stop(&d, "", "");
+    }
+    let list = lookup()?;
+    let (_, listed) = list.raw(id)?;
+    let args = ["delete", &listed.udid];
+    op.execute(source, &args).map(drop).map_err(|e| {
+        let e = Operation::command_failure(source, &args, e);
+        match stop {
+            Ok(()) => e,
+            Err(stop) => Error::Other(format!("stop clone: {stop}; delete clone: {e}")),
+        }
+    })
+}
+
+impl Operation<'_> {
+    pub(super) fn lookup(&self, source: &Device, id: &str) -> Result<Listing> {
+        let list = self.mutation_listing(source, id)?;
+        let (_, d) = list.raw(id)?;
+        self.pin(
             &Device {
                 udid: d.udid.clone(),
                 data_path: d.data_path.clone(),
@@ -75,31 +117,6 @@ impl Created {
         )?;
         Ok(list)
     }
-
-    fn rollback(&self, op: &Operation<'_>, source: &Device) -> Result<()> {
-        let list = self.lookup(op, source)?;
-        // Only use the normal shutdown helper when its device.plist path is trusted.
-        let mut stop = Ok(());
-        if let Ok(d) = list.find(&source.set, &self.0)
-            && d.data_path.ends_with(Path::new(&d.udid).join("data"))
-            && d.data_path.is_absolute()
-        {
-            stop = op.stop(&d, "", "");
-        }
-        let list = self.lookup(op, source)?;
-        let (_, listed) = list.raw(&self.0)?;
-        let args = ["delete", &listed.udid];
-        op.execute(source, &args).map(drop).map_err(|e| {
-            let e = Operation::command_failure(source, &args, e);
-            match stop {
-                Ok(()) => e,
-                Err(stop) => Error::Other(format!("stop clone: {stop}; delete clone: {e}")),
-            }
-        })
-    }
-}
-
-impl Operation<'_> {
     pub(super) fn uncertain(&self, source: &Device, before: &Listing, failure: Error) -> Error {
         let added = match self.cleanup(|op| op.list(source)) {
             Ok(after) => {
@@ -132,7 +149,7 @@ impl Operation<'_> {
             })
         })
     }
-    fn plain(&self, d: &Device) -> Result<()> {
+    pub(super) fn plain(&self, d: &Device) -> Result<()> {
         check_id(&d.udid)?;
         if d.data_path.as_os_str().is_empty() {
             return Err(Error::Other(format!(
@@ -177,6 +194,8 @@ impl Operation<'_> {
             session.wait_shutdown()?;
         }
         if boot && !now.is_booted() {
+            // It can only fail to be slim, which `status` reports; it has to come back up.
+            let _ = session.restore_lost();
             session.ready(false, &mut false)?;
         } else if !boot && !matches!(now.state.as_str(), "Shutdown" | "Shutting Down") {
             session.stop("")?;
@@ -206,6 +225,9 @@ impl Operation<'_> {
             device: d,
         };
         let session = self.session(&guard)?;
+        if d.state == "Shutdown" {
+            session.restore_lost()?;
+        }
         session
             .ready(false, &mut false)
             .map_err(|e| context(&format!("boot {subject} to capture its service profile"), e))?;
@@ -214,12 +236,14 @@ impl Operation<'_> {
         } else {
             "cloned"
         };
-        let disabled = session
+        let mut disabled = session
             .disabled()
             .map_err(|e| context(&format!("capture {label} service profile"), e))?;
+        disabled.extend(session.lost()?);
         Ok(profile(&disabled))
     }
-    fn prepare(&self, source: &Device, d: &Device, desired: Option<Profile>) -> Result<()> {
+    /// Detach a shut-down clone from its source before it boots.
+    pub(super) fn detach(&self, source: &Device, d: &Device) -> Result<Paths> {
         for device in [source, d] {
             let (current, _) = self.confirm(device)?;
             if current.state != "Shutdown" {
@@ -236,11 +260,10 @@ impl Operation<'_> {
             self.pin(device, false)?;
         }
         paths.sanitize()?;
-        let new = desired.is_some();
-        let desired = match desired {
-            Some(p) => p,
-            None => self.capture(d, "clone")?,
-        };
+        Ok(paths)
+    }
+    /// Apply the profile and leave the simulator booted.
+    pub(super) fn apply(&self, d: &Device, desired: &Profile, what: &str) -> Result<()> {
         let (current, _) = self.confirm(d)?;
         self.plain(&current)?;
         let guard = Checked {
@@ -248,20 +271,41 @@ impl Operation<'_> {
             device: &current,
         };
         self.session(&guard)?
-            .configure(Some(&desired), false, &|_| {})
-            .map_err(|e| {
-                context(
-                    if new {
-                        "restore cloned service profile"
-                    } else {
-                        "restore repaired clone service profile"
-                    },
-                    e,
-                )
-            })?;
+            .configure(Some(desired), false, &|_| {})
+            .map_err(|e| context(what, e))
+            .map(drop)
+    }
+    /// Boot a detached clone and prove that no process has a source file open.
+    pub(super) fn start(
+        &self,
+        paths: &Paths,
+        d: &Device,
+        desired: &Profile,
+        what: &str,
+    ) -> Result<()> {
+        self.apply(d, desired, what)?;
         self.confirm(d)?;
-        (self.audit)(&paths, self.deadline)?;
+        (self.audit)(paths, self.deadline)?;
         crate::simctl::check_cancelled()?;
+        Ok(())
+    }
+    fn prepare(&self, source: &Device, d: &Device, desired: Option<Profile>) -> Result<()> {
+        let paths = self.detach(source, d)?;
+        let new = desired.is_some();
+        let desired = match desired {
+            Some(p) => p,
+            None => self.capture(d, "clone")?,
+        };
+        self.start(
+            &paths,
+            d,
+            &desired,
+            if new {
+                "restore cloned service profile"
+            } else {
+                "restore repaired clone service profile"
+            },
+        )?;
         if new {
             self.stop(
                 d,
@@ -293,12 +337,14 @@ impl Operation<'_> {
             )?;
             self.plain(source)?;
             let created = Created::run(self, source, name)?;
-            let result = created
-                .lookup(self, source)
+            let result = self
+                .lookup(source, &created.0)
                 .and_then(|list| list.find(&source.set, &created.0))
                 .and_then(|d| self.prepare(source, &d, Some(desired)));
             if let Err(e) = result {
-                let cleanup = match self.cleanup(|op| created.rollback(op, source)) {
+                let cleanup = match self
+                    .cleanup(|op| delete_clone(op, source, &created.0, &|_| Ok(())))
+                {
                     Ok(()) => "deleted the unsafe clone".into(),
                     Err(err) => format!(
                         "additionally could not delete the unsafe clone: {err}; clone {} still exists",

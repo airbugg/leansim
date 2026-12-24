@@ -22,7 +22,10 @@ pub fn launchd_id(pid: Pid) -> io::Result<String> {
                 if let Some(id) = log_id(&path) {
                     let id = id.to_ascii_uppercase();
                     if found.as_ref().is_some_and(|prev| prev != &id) {
-                        return Err(io::Error::other("ambiguous launchd_sim log descriptors"));
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "ambiguous launchd_sim log descriptors",
+                        ));
                     }
                     found = Some(id);
                 }

@@ -24,6 +24,7 @@ fn disabled(dict: &Dictionary) -> Labels {
 
 enum Changes<'a> {
     Seed(&'a [ManagedLabel]),
+    Missing(&'a [ManagedLabel]),
     Managed {
         disable: &'a [ManagedLabel],
         enable: &'a [ManagedLabel],
@@ -38,10 +39,25 @@ impl Session<'_> {
             self.device.udid
         ))
     }
-    pub(super) fn stored_disabled(&self) -> io::Result<Labels> {
+    pub(crate) fn stored_disabled(&self) -> io::Result<Labels> {
         let path = self.store_path();
         let current = entries(StoreDir::open(&path, false).and_then(|dir| dir.read()))?;
         Ok(disabled(&current))
+    }
+    pub(super) fn stored_enabled(&self) -> io::Result<Labels> {
+        let path = self.store_path();
+        let current = entries(StoreDir::open(&path, false).and_then(|dir| dir.read()))?;
+        Ok(current
+            .iter()
+            .filter(|(_, v)| v.as_boolean() == Some(false))
+            .map(|(k, _)| k.clone())
+            .collect())
+    }
+    /// Every service the list has an entry for, on or off.
+    pub(super) fn stored_labels(&self) -> io::Result<Labels> {
+        let path = self.store_path();
+        let current = entries(StoreDir::open(&path, false).and_then(|dir| dir.read()))?;
+        Ok(current.keys().cloned().collect())
     }
     pub(super) fn configure_store(
         &self,
@@ -72,6 +88,10 @@ impl Session<'_> {
         self.merge_store(Changes::Seed(desired))
     }
 
+    pub(super) fn add_missing(&self, labels: &[ManagedLabel]) -> crate::Result<usize> {
+        self.merge_store(Changes::Missing(labels))
+    }
+
     fn merge_store(&self, changes: Changes<'_>) -> crate::Result<usize> {
         self.require_state("Shutdown")?;
         let path = self.store_path();
@@ -83,6 +103,17 @@ impl Session<'_> {
             Changes::Seed(labels) => {
                 for l in labels {
                     if dict.get(l.name()).and_then(Value::as_boolean) != Some(true) {
+                        dict.insert(l.to_string(), Value::Boolean(true));
+                        added += 1;
+                    }
+                }
+                if added == 0 {
+                    return Ok(0);
+                }
+            }
+            Changes::Missing(labels) => {
+                for l in labels {
+                    if !dict.contains_key(l.name()) {
                         dict.insert(l.to_string(), Value::Boolean(true));
                         added += 1;
                     }

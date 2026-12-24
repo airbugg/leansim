@@ -1,9 +1,11 @@
+pub(super) mod slimming;
+
 use super::*;
 use std::{
     fs,
     io::{Read, Write},
     net::TcpListener,
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{DirBuilderExt, PermissionsExt},
     path::PathBuf,
     process::{Child, Command},
     sync::atomic::{AtomicUsize, Ordering},
@@ -11,10 +13,11 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
-struct Fixture {
-    root: PathBuf,
-    paths: Paths,
-    children: Vec<Child>,
+pub(super) struct Fixture {
+    pub(super) root: PathBuf,
+    pub(super) paths: Paths,
+    pub(super) qemu: PathBuf,
+    pub(super) children: Vec<Child>,
 }
 
 impl Drop for Fixture {
@@ -28,7 +31,7 @@ impl Drop for Fixture {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         static ID: AtomicUsize = AtomicUsize::new(0);
         let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
             "leansim-android-{}-{}",
@@ -37,6 +40,7 @@ impl Fixture {
         ));
         fs::create_dir(&root).unwrap();
         let sdk = root.join("sdk");
+        let host = sdk.join("emulator/qemu").join(launch::qemu_host().unwrap());
         let paths = Paths {
             sdk: Some(sdk.clone()),
             roots: vec![root.join("avd"), root.join("fallback")],
@@ -47,29 +51,36 @@ impl Fixture {
             &paths.roots[0],
             &paths.roots[1],
             &paths.registration,
-            &sdk.join("emulator/qemu/darwin"),
+            &host,
             &sdk.join("platform-tools"),
         ] {
-            fs::create_dir_all(path).unwrap();
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(path)
+                .unwrap();
         }
         fs::write(
             sdk.join("emulator/source.properties"),
             "Pkg.Revision=37.3.10",
         )
         .unwrap();
-        fs::copy(
-            std::env::current_exe().unwrap(),
-            sdk.join("emulator/qemu/darwin/qemu-system-test"),
-        )
-        .unwrap();
+        let qemu = host.join("qemu-system-test");
+        fs::copy(std::env::current_exe().unwrap(), &qemu).unwrap();
+        fs::set_permissions(&qemu, fs::Permissions::from_mode(0o755)).unwrap();
         Self {
             root,
             paths,
+            qemu,
             children: vec![],
         }
     }
 
-    fn launch_fake(&mut self, name: &str, port: u16) -> PathBuf {
+    pub(super) fn launch_fake(&mut self, name: &str, port: u16) -> PathBuf {
+        self.launch_with(name, port, false)
+    }
+
+    pub(super) fn launch_with(&mut self, name: &str, port: u16, ignore_term: bool) -> PathBuf {
         let dir = self.root.join(format!("{name}.avd"));
         fs::create_dir_all(&dir).unwrap();
         fs::write(
@@ -82,7 +93,18 @@ impl Fixture {
             "hw.device.name=pixel_7\nhw.gpu.mode=host\nabi.type=arm64-v8a\nhw.ramSize=2G",
         )
         .unwrap();
-        let child = Command::new(self.root.join("sdk/emulator/qemu/darwin/qemu-system-test"))
+        let mut cmd = Command::new(&self.qemu);
+        if ignore_term {
+            use std::os::unix::process::CommandExt;
+            // SAFETY: set only the child's signal disposition before exec.
+            unsafe {
+                cmd.pre_exec(|| {
+                    libc::signal(libc::SIGTERM, libc::SIG_IGN);
+                    Ok(())
+                });
+            }
+        }
+        let child = cmd
             .args(["--exact", "tests::fake_qemu", "--ignored"])
             .env("LEANSIM_TEST_STANDIN", "1")
             .stdin(std::process::Stdio::piped())
@@ -275,6 +297,7 @@ const MEMORY: &str =
 #[derive(Clone, Copy)]
 enum Scenario {
     Good,
+    Boot(&'static str),
     Dead,
     Rebound,
     BeforeChange,
@@ -294,18 +317,18 @@ fn request(stream: &mut impl Read, expected: &str) {
     assert_eq!(buf, frame.as_bytes());
 }
 
-fn serve<S: Read + Write>(mut accept: impl FnMut() -> S, scenario: Scenario) {
+fn handshake<S: Read + Write>(mut accept: impl FnMut() -> S, scenario: Scenario) -> Option<S> {
     let reply = |mut stream: S, service: &str, body: &str| {
         request(&mut stream, service);
         write!(stream, "OKAY{:04x}{body}", body.len()).unwrap();
     };
     if matches!(scenario, Scenario::BadVersion) {
         reply(accept(), "host:version", "oops");
-        return;
+        return None;
     }
     reply(accept(), "host:version", "0001");
     let devices = match scenario {
-        Scenario::Dead => return,
+        Scenario::Dead => return None,
         Scenario::Usb => "emulator-5556 device usb:9 transport_id:3",
         Scenario::MissingId => "emulator-5556 device",
         Scenario::Duplicate => {
@@ -315,17 +338,17 @@ fn serve<S: Read + Write>(mut accept: impl FnMut() -> S, scenario: Scenario) {
     };
     reply(accept(), "host:devices-l", devices);
     if devices != DEVICES {
-        return;
+        return None;
     }
     let mut stream = accept();
     request(&mut stream, "host:transport-id:3");
     if matches!(scenario, Scenario::Rejected) {
         stream.write_all(b"FAIL0004nope").unwrap();
-        return;
+        return None;
     }
     if matches!(scenario, Scenario::EarlyClose) {
         stream.write_all(b"OK").unwrap();
-        return;
+        return None;
     }
     stream.write_all(b"OKAY").unwrap();
     if matches!(scenario, Scenario::Rebound) {
@@ -335,11 +358,23 @@ fn serve<S: Read + Write>(mut accept: impl FnMut() -> S, scenario: Scenario) {
             "emulator-5556 device transport_id:4",
         );
         assert_eq!(stream.read(&mut [0]).unwrap(), 0);
-        return;
+        return None;
     }
     reply(accept(), "host:devices-l", DEVICES);
     if matches!(scenario, Scenario::BeforeChange) {
         assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+        return None;
+    }
+    Some(stream)
+}
+
+fn serve<S: Read + Write>(accept: impl FnMut() -> S, scenario: Scenario) {
+    let Some(mut stream) = handshake(accept, scenario) else {
+        return;
+    };
+    if let Scenario::Boot(value) = scenario {
+        request(&mut stream, "shell:getprop sys.boot_completed");
+        writeln!(stream, "OKAY{value}").unwrap();
         return;
     }
     request(&mut stream, "shell:dumpsys meminfo");
@@ -357,16 +392,17 @@ fn local_pair<T>(
 ) -> T {
     let (tx, rx) = std::sync::mpsc::channel::<UnixStream>();
     let server = thread::spawn(move || {
-        serve(
-            || {
-                let stream = rx.recv_timeout(Duration::from_secs(3)).unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(2)))
-                    .unwrap();
-                stream
-            },
-            scenario,
-        )
+        let accept = || {
+            let stream = rx.recv_timeout(Duration::from_secs(3)).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            stream
+        };
+        if matches!(scenario, Scenario::Boot(_)) {
+            serve(accept, Scenario::Boot("0"));
+        }
+        serve(accept, scenario)
     });
     let mut count = 0;
     let result = run(&mut |_, _| {
@@ -383,6 +419,29 @@ fn local_pair<T>(
     drop(tx);
     server.join().unwrap();
     result
+}
+
+#[test]
+fn wait_polls_boot_on_the_verified_transport_or_reports_host_only() {
+    let mut f = Fixture::new();
+    f.launch_fake("two", 5556);
+    let avds = f.paths.discover().unwrap();
+    let (avd, inst) = running(&avds, "two").unwrap();
+    let addr = "127.0.0.1:55555".parse().unwrap();
+    let current = || f.paths.current(avd, inst);
+    let end = Instant::now() + Duration::from_secs(10);
+    let ready = local_pair(Scenario::Boot("1"), |connect| {
+        adb::wait_for_boot(addr, &inst.serial, end, connect, current)
+    });
+    assert_eq!(ready.unwrap(), Some(true));
+    let absent = adb::wait_for_boot(
+        addr,
+        &inst.serial,
+        end,
+        |_, _| -> io::Result<UnixStream> { Err(io::ErrorKind::ConnectionRefused.into()) },
+        current,
+    );
+    assert_eq!(absent.unwrap(), None);
 }
 
 impl Fixture {
