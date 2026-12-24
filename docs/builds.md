@@ -23,7 +23,7 @@ leansim build --test-build -- xcodebuild build-for-testing -scheme App -destinat
 | `--test-build` | Skips work that simulator tests don't need: dSYM files, the index and other architectures. Xcode builds one architecture only if the destination is one simulator, such as `id=<udid>`. With `generic/platform=iOS Simulator` it still builds all of them. Don't use it for an XCFramework or anything else you distribute, or if you upload dSYM files from that build. |
 | `--worktrees` | Lets checkouts in different folders share more results. Needs Xcode 27.2 or later. Breakpoints may not work in that build, so use it for tests, not for debugging. `#filePath` and `__FILE__` may not be the real path either, which snapshot tests can depend on. |
 | `--cache-limit 20G`, `--cache-dir <path>` | Change the size limit or the folder. The default folder is `~/Library/Caches/leansim/build/CompilationCache.noindex`. You can delete it whenever no build is running. |
-| `--print-env` | Prints the settings for CI: `eval "$(leansim build --print-env)"`. |
+| `--print-env` | Prints the settings for CI: `settings="$(leansim build --print-env)" \|\| exit 1`, then `eval "$settings"`. With both in one line, the shell would hide a failure. |
 
 - **Device builds stay as they are.** The settings apply only to simulator SDKs, so device builds and archives ignore them. Every simulator build uses them, including the simulator part of an XCFramework. leansim also refuses `xcodebuild archive` and `-exportArchive`. It can't see an archive step inside a script, `fastlane` or `sh -c "…"`, but the simulator limit still holds there.
 - Linking, asset catalogs and script phases are not cached, so expect little from it after a small edit.

@@ -378,14 +378,34 @@ pub(crate) fn uptime<S: Stream>(
 fn devices<S: Stream>(
     addr: SocketAddr,
     end: Instant,
+    connect: impl FnMut(SocketAddr, Duration) -> io::Result<S>,
+) -> Result<Vec<u8>> {
+    ask(addr, end, connect, "host:devices-l")
+}
+
+fn ask<S: Stream>(
+    addr: SocketAddr,
+    end: Instant,
     mut connect: impl FnMut(SocketAddr, Duration) -> io::Result<S>,
+    service: &str,
 ) -> Result<Vec<u8>> {
     if !addr.ip().is_loopback() {
         return Err(BAD_ADDRESS);
     }
     let stream = connect(addr, remaining(end)?).map_err(|_| NO_SERVER)?;
     stream.nonblocking().map_err(|_| NO_SERVER)?;
-    Connection { stream, end }.query("host:devices-l")
+    Connection { stream, end }.query(service)
+}
+
+pub(crate) fn responsive<S: Stream>(
+    addr: SocketAddr,
+    end: Instant,
+    mut connect: impl FnMut(SocketAddr, Duration) -> io::Result<S>,
+) -> Result<()> {
+    hex(&ask(addr, end, &mut connect, "host:version")?)?;
+    devices(addr, end, connect)?;
+    remaining(end)?;
+    Ok(())
 }
 
 pub(crate) fn online<S: Stream>(

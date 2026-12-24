@@ -298,14 +298,24 @@ pub(super) fn prepare(
     let step = Cell::new("preflight");
     let result = (|| {
         options.validate()?;
+        if budget.is_zero() {
+            return Err(io::Error::other("settle time must be more than 0"));
+        }
+        launch::deadline(host.now(), budget)?;
         let dir = Directory::lock(launch::named(&host.paths().discover()?, name)?)?;
         let avds = host.paths().discover()?;
         let avd = launch::named(&avds, name)?;
         dir.verify(avd)?;
         let p = profile(avd, requested, experimental)?;
         let before = template::saved(&dir)?;
+        let addr = host.addr()?;
+        // The cold boot replaces the saved Quick Boot state, even if it fails.
+        let end = Instant::now() + adb::LIMIT;
+        let server = adb::responsive(addr, end, |a, d| host.connect(a, d));
+        cancel::check_cancelled()?;
+        server.map_err(|e| io::Error::other(format!("a running adb server is required: {e}")))?;
         let mut run = Run {
-            addr: host.addr()?,
+            addr,
             host,
             dir: &dir,
             avd,

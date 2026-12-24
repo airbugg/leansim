@@ -26,5 +26,9 @@ Android commands support `--json`. To slim a running emulator, start with `leans
 Template preparation, pool startup and reset require a running loopback adb server.
 `start --wait` also needs one to see when Android is ready.
 For `ci-lowram`, add `--experimental` to start, prepare and pool up. If preparation
-fails, run it again before using the snapshot. A manually launched emulator
+fails, look at `android list` before you run it again. If the AVD is still
+running, run `android off <serial>` and `android stop <serial>`. Then prepare
+again. If that reports an interrupted slim, start the AVD with
+`android start <avd> --profile ci --wait`, run the same two commands and prepare
+once more. A manually launched emulator
 with identical read-only arguments also counts as a pool member.

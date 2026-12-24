@@ -377,8 +377,10 @@ impl Runtime for Fake {
         let device = self.device.clone();
         let newest = self.launches.len();
         let id = if self.reuse_id { 1 } else { newest };
-        let port = self.launches.last().unwrap();
-        let table = if self.offline.replace(false) {
+        let port = self.launches.last().copied().unwrap_or_default();
+        let table = if newest == 0 {
+            String::new()
+        } else if self.offline.replace(false) {
             events.lock().unwrap().push("offline");
             format!("emulator-{port} offline transport_id:{id}\n")
         } else if self.releasing.get() {
@@ -596,6 +598,31 @@ fn verification_boot_requires_the_saved_marker() {
     assert!(error.contains("not prepared"));
     assert!(host.avd().running.is_empty());
     assert_eq!(host.events().last(), Some(&"exit"));
+}
+
+#[test]
+fn prepare_without_an_adb_server_launches_nothing() {
+    let mut host = Fake::new(true);
+    host.boot = false;
+    let error = host.prepare().unwrap_err().to_string();
+    assert!(error.contains("during preflight"), "{error}");
+    assert!(error.contains("adb server is required"), "{error}");
+    assert!(!error.contains("may have been replaced"), "{error}");
+    assert!(host.launches.is_empty());
+    assert_eq!(host.device.lock().unwrap().marker, "v1:2");
+}
+
+#[test]
+fn prepare_refuses_an_impossible_settle_time_before_launch() {
+    for budget in [Duration::ZERO, Duration::MAX] {
+        let mut host = Fake::new(true);
+        let options = SlimOptions::default();
+        let result = orchestration::prepare(&mut host, NAME, "ci", false, options, budget);
+        let error = result.err().unwrap().to_string();
+        assert!(error.contains("during preflight"), "{error}");
+        assert!(host.launches.is_empty());
+        assert_eq!(host.device.lock().unwrap().marker, "v1:2");
+    }
 }
 
 fn assert_unprepared(host: &mut Fake) {

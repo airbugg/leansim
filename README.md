@@ -172,6 +172,7 @@ leansim can start an emulator with lighter settings, turn off system apps your t
 ```sh
 leansim android start <avd> --profile ci --wait   # start it with lean settings
 leansim android on <serial>                       # turn off system apps; `android off` brings them back
+leansim android stop <serial>                     # preparing needs a stopped AVD
 leansim android template prepare <avd> --profile ci
 leansim android pool up <avd> --profile ci        # several read-only copies of the prepared AVD
 ```
