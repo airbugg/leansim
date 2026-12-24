@@ -224,6 +224,24 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
         Ok(expected)
     }
 
+    fn finish(&mut self, before: &str, journal: Option<&Journal>) -> Result<()> {
+        self.save(before, journal)?;
+        self.persist()
+    }
+
+    // Android writes settings to disk some time after a change. An emulator
+    // stopped before that cold boots with the previous journal. Paths with
+    // nothing to change need this too: the run before may have failed here.
+    fn persist(&mut self) -> Result<()> {
+        let req = request::persist()?;
+        self.request(&req)
+            .and_then(|out| match req.frames(&out)?.as_slice() {
+                ["", ""] => Ok(()),
+                _ => Err("unexpected output"),
+            })
+            .map_err(|_| "leansim_slim journal may not be on disk yet, run the same command again")
+    }
+
     fn packages(&mut self, only: Option<&Entries>) -> Result<Packages> {
         let req = request::list()?;
         let out = self.request(&req)?;
@@ -308,7 +326,9 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
                     let pruned = journal.mark_applied(&installed);
                     report.journal = (!journal.originals.is_empty()).then_some(journal);
                     if pruned {
-                        self.save(&raw, report.journal.as_ref())?;
+                        self.finish(&raw, report.journal.as_ref())?;
+                    } else {
+                        self.persist()?;
                     }
                     report.still_enabled = enabled(&installed, selected.into_iter());
                     return Ok(());
@@ -318,7 +338,7 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
             SlimAction::Off => {
                 self.prepared(PreparedMarker::Clear)?;
                 let Some(j) = previous else {
-                    return Ok(());
+                    return self.persist();
                 };
                 let installed = self.packages(Some(&j.originals))?;
                 plan::off(&installed, j)
@@ -348,7 +368,6 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
             report.still_enabled = enabled(&after, selected.into_iter());
         }
         report.journal = (!journal.originals.is_empty()).then_some(journal);
-        self.save(&written, report.journal.as_ref())?;
-        Ok(())
+        self.finish(&written, report.journal.as_ref())
     }
 }

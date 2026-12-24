@@ -161,6 +161,7 @@ This location identifies the launcher, qemu executables and package metadata.
 | `shell:pm disable-user --user 0 <p>` | Only `on`, for selected, effectively enabled packages with override 0 or 1. |
 | `shell:pm default-state --user 0 <p>`, `shell:pm enable --user 0 <p>` | Only `off`, to restore an original 0 or 1 when the live override is still 3. |
 | `shell:sleep 11`, `pm wait-for-background-handler --timeout 30000` | Wait for delayed package restrictions writes, then require `Success` before verifying overrides. |
+| `shell:sleep 3`, `sync` | Let Android write the final slimming journal to disk before the command returns. |
 | `shell:settings get global leansim_slim` | Read the guest journal, check for concurrent changes before each write or deletion and verify the result. |
 | `shell:settings put global leansim_slim <value>` | Save validated original overrides and recovery state in the guest. |
 | `shell:settings delete global leansim_slim` | Remove the journal when no entries remain. Require a subsequent read of exactly `null`. |

@@ -138,6 +138,10 @@ pub(super) fn flush() -> Result<Request> {
     ])
 }
 
+pub(super) fn persist() -> Result<Request> {
+    shell(&[("W", "sleep 3"), ("Y", "sync")])
+}
+
 pub(super) fn get() -> Result<Request> {
     shell(&[("G", "settings get global leansim_slim")])
 }
@@ -261,6 +265,10 @@ mod tests {
             service(&flush().unwrap()),
             "shell:sleep 11; s=$?; echo; echo __LS_NONCE_S:$s; \
              pm wait-for-background-handler --timeout 30000; s=$?; echo; echo __LS_NONCE_F:$s"
+        );
+        assert_eq!(
+            service(&persist().unwrap()),
+            "shell:sleep 3; s=$?; echo; echo __LS_NONCE_W:$s; sync; s=$?; echo; echo __LS_NONCE_Y:$s"
         );
         assert_eq!(
             service(&get().unwrap()),

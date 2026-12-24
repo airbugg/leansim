@@ -135,7 +135,7 @@ global settings write access can forge or erase the journal.
    packages already in the journal.
 3. If there are no package changes, prune entries for packages now absent or whose live
    override is no longer 3. Save the pruned `applied` journal, deleting it if empty.
-   Skip the write if no entries were pruned. Return without a flush.
+   Skip the write if no entries were pruned. Return without the package flush.
 4. Otherwise put the merged journal with state `applying`, read it back and abort on mismatch.
 5. Run `pm disable-user --user 0 <p>` per package. Expect
    `Package <p> new state: disabled-user` and report failures as described above.
@@ -157,6 +157,13 @@ global settings write access can forge or erase the journal.
    original. Delete the journal only when every entry is resolved, and verify the delete;
    otherwise put the remaining entries back with state `restoring` and exit 1.
 
+`on` and `off` end with `sleep 3; sync`, even when they had nothing to change, because an
+earlier run may have failed at this point. Android writes settings to disk some time after a
+change, so an emulator stopped at once could cold boot with the old journal, and
+`template prepare` would refuse it as interrupted. In our tests waiting 3 s was not always
+enough and waiting 3 s plus `sync` was. If this step fails, the command fails and says that
+the journal may not be on disk yet; running the same command again repeats it.
+
 `status` reports journal state and contents, installed catalog system packages with their
 effective states and user overrides, and drift (journaled but re-enabled or selected by
 default but enabled).
@@ -173,7 +180,7 @@ come later only if the numbers justify them.
 - New guest requests (SECURITY.md table), all fixed, framed templates over validated catalog
   names: `pm list packages -s -d|-e --user 0`, `dumpsys package <p>`, `pm disable-user --user 0
   <p>`, `pm default-state --user 0 <p>`, `pm enable --user 0 <p>`, `sleep 11; pm
-  wait-for-background-handler --timeout 30000`, and `settings get|put|delete global
+  wait-for-background-handler --timeout 30000`, `sleep 3; sync`, and `settings get|put|delete global
   leansim_slim`. No `am`, `cmd appops`, `device_config`, `setprop`, `su`, root, or arbitrary
   shell.
 - Bounded: whole operation under one deadline (default 90 s, it includes the 11 s flush

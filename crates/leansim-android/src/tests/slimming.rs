@@ -21,11 +21,13 @@ enum Fault {
     RejectMarkerDelete,
     LoseMarkerDelete,
     BadFlush,
+    BadSync,
 }
 
 pub(crate) struct Device {
     packages: BTreeMap<&'static str, u8>,
     journal: String,
+    disk: String,
     pub(crate) marker: String,
     fault: Fault,
     flushes: usize,
@@ -37,6 +39,7 @@ impl Device {
         Self {
             packages: BTreeMap::from([(A, 0), (B, 1), (USER, 3)]),
             journal: "null".into(),
+            disk: "null".into(),
             marker: "null".into(),
             fault: Fault::None,
             flushes: 0,
@@ -182,7 +185,9 @@ impl Device {
                         out.push_str(&format!("Package {name} new state: {label}\n"));
                     }
                 }
-                ["sleep", "11"] => {}
+                ["sleep", "3" | "11"] => {}
+                ["sync"] if self.fault == Fault::BadSync => code = 1,
+                ["sync"] => self.disk = self.journal.clone(),
                 ["pm", "wait-for-background-handler", "--timeout", "30000"] => {
                     self.flushes += 1;
                     if self.fault == Fault::ConcurrentChange {
@@ -211,6 +216,35 @@ fn fixture() -> Fixture {
 
 fn on() -> SlimAction {
     SlimAction::On(SlimOptions::default())
+}
+
+#[test]
+fn on_and_off_leave_the_final_journal_on_disk() {
+    let f = fixture();
+    let mut d = Device::new();
+    d.run(&f, on()).unwrap();
+    assert_eq!(d.disk, format!("v2:applied:{A}=0,{B}=1"));
+    d.run(&f, SlimAction::Off).unwrap();
+    assert_eq!(d.disk, "null");
+}
+
+#[test]
+fn a_second_run_saves_a_journal_the_first_could_not() {
+    let f = fixture();
+    let mut d = Device::new();
+    let applied = format!("v2:applied:{A}=0,{B}=1");
+    for (action, old, new) in [
+        (on as fn() -> _, "null", applied.as_str()),
+        (|| SlimAction::Off, applied.as_str(), "null"),
+    ] {
+        d.fault = Fault::BadSync;
+        let error = d.run(&f, action()).unwrap_err().to_string();
+        assert!(error.contains("may not be on disk yet"), "{error}");
+        assert_eq!((d.journal.as_str(), d.disk.as_str()), (new, old));
+        d.fault = Fault::None;
+        assert!(d.run(&f, action()).unwrap().changed.is_empty());
+        assert_eq!(d.disk, new);
+    }
 }
 
 #[test]
@@ -327,7 +361,7 @@ fn off_clears_prepared_marker_before_restoring_packages() {
 }
 
 #[test]
-fn repeated_on_without_changes_only_reads() {
+fn repeated_on_without_changes_writes_nothing() {
     let f = fixture();
     let mut d = Device::new();
     d.run(&f, on()).unwrap();
@@ -340,7 +374,7 @@ fn repeated_on_without_changes_only_reads() {
     assert_eq!(journal.originals, BTreeMap::from([(A, 0), (B, 1)]));
     assert_eq!(d.journal, format!("v2:applied:{A}=0,{B}=1"));
     assert_eq!(d.flushes, 1);
-    assert_eq!(d.requests.len(), 3); // journal, lists and one dump batch
+    assert_eq!(d.requests.len(), 4); // journal, lists, one dump batch and sync
 }
 
 #[test]
