@@ -8,7 +8,7 @@ CHECKS = """
 import sys
 def has_good(name, file, **more):
     return {"name": name, "inputs": [file], "run": [["grep", "-q", "good", file]], **more}
-TOOLS, LINT = {}, "quick one"
+TOOLS, LINT, PUBLIC = {}, "quick one", "owner/repo"
 FORMATTERS = {".txt": ["sh", "-c", "printf formatted > $0"]}
 CHECKS = [has_good("instant one", "i.txt", before="commit"), has_good("quick one", "q.txt"),
           has_good("slow one", "s.txt", before="merge")]
@@ -25,7 +25,7 @@ class CheckTest(unittest.TestCase):
         self.repo, self.remote = self.tmp / "work", self.tmp / "owner/repo"
         self.sh("git", "init", "-q", "--bare", "-b", "main", self.remote, cwd=self.tmp)
         self.sh("git", "init", "-q", "-b", "main", self.repo, cwd=self.tmp)
-        for name, value in (("user.name", "t"), ("user.email", "t@example.com")):
+        for name, value in (("user.name", "t"), ("user.email", "noreply@example.com")):
             self.sh("git", "config", name, value)
         self.sh("git", "remote", "add", "origin", self.remote)
         (self.repo / "tools").mkdir()
@@ -33,10 +33,10 @@ class CheckTest(unittest.TestCase):
         self.write("tools/checks.py", CHECKS)
         for name in "iqs":
             self.write(f"{name}.txt", "good")
-        # Answers with pr.json, and writes down everything it is told to change.
+        # Answers with pr.json, and changes nothing.
         (self.tmp / "bin").mkdir()
         gh = self.tmp / "bin/gh"
-        gh.write_text(f'#!/bin/sh\ncase "$*" in *"-X "*) echo "$*" >> {self.tmp}/sent;; *) cat {self.tmp}/pr.json;; esac\n')
+        gh.write_text(f'#!/bin/sh\ncase "$*" in *"-X "*) exit 1;; *) cat {self.tmp}/pr.json;; esac\n')
         gh.chmod(0o755)
         self.commit()
 
@@ -60,10 +60,6 @@ class CheckTest(unittest.TestCase):
 
     def push(self, ref):
         return self.sh("git", "push", "origin", f"HEAD:{ref}", ok=False)
-
-    def sent(self):
-        file = self.tmp / "sent"
-        return file.read_text() if file.exists() else ""
 
     def test_should_run_again_only_what_changed(self):
         self.assertEqual(self.check().stdout.count("passed  "), 3)
@@ -190,15 +186,92 @@ class CheckTest(unittest.TestCase):
         self.assertIn("Merge main into", self.check("--merge", "7", ok=False).stderr)
         self.sh("git", "merge", "-q", "--no-edit", "main")
         self.assertIn("Check out", self.check("--merge", "7", ok=False).stderr)
-        self.assertNotIn("/merge", self.sent())
+        self.assertNotEqual(self.main(), self.sh("git", "rev-parse", "HEAD").stdout.strip())
         head = self.sh("git", "rev-parse", "HEAD").stdout.strip()
         self.pull_request(head)
         self.check()
         self.check("--merge", "7")
-        self.assertIn(f"repos/owner/repo/pulls/7/merge -f sha={head}", self.sent())
+        self.assertEqual(self.main(), head)
 
-    def pull_request(self, head):
-        (self.tmp / "pr.json").write_text(json.dumps({"head": {"sha": head}, "base": {"ref": "main"}}))
+    def ready_to_merge(self, *commit):
+        """A topic branch with one commit, made with these arguments to git, that has passed everything."""
+        self.sh("git", "push", "-q", "origin", "main")
+        self.sh("git", "checkout", "-qB", "topic", "main")
+        self.sh("git", *commit, "--allow-empty", "-m", "x")
+        self.pull_request(self.sh("git", "rev-parse", "HEAD").stdout.strip())
+        self.check()
+
+    def main(self):
+        return self.sh("git", "rev-parse", "main", cwd=self.remote).stdout.strip()
+
+    def test_should_not_merge_a_personal_address(self):
+        for commit in (["commit", "--author=P <person@mail.example>"],
+                       ["-c", "user.email=person@mail.example", "commit", "--author=t <1+t@users.noreply.github.com>"]):
+            with self.subTest(commit):
+                self.ready_to_merge(*commit)
+                before = self.main()
+                self.assertIn("person@mail.example", self.check("--merge", "7", ok=False).stderr)
+                self.assertEqual(self.main(), before)
+
+    def test_should_not_push_a_personal_address_where_anyone_can_read_it(self):
+        self.sh("git", "push", "-q", "origin", "HEAD:main")
+        self.sh("git", "clone", "-q", "--bare", self.remote, self.tmp / "owner/private")
+        self.sh("git", "remote", "add", "private", self.tmp / "owner/private")
+        # Hooks of earlier versions, which --hooks brings up to date.
+        self.check("--hooks")
+        hook = self.repo / ".git/hooks/pre-push"
+        now = hook.read_text()
+        for before in (now.replace('exec env PUSH_URL="$2" python3', "exec python3"),
+                       "#!/bin/sh\n# leansim checks\n"
+                       'exec python3 "$(git rev-parse --show-toplevel)/tools/check.py" --pre-push\n'):
+            self.assertNotEqual(before, now)
+            hook.write_text(before)
+            self.check("--hooks")
+            self.assertEqual(hook.read_text(), now)
+        person = ["-c", "user.email=person@mail.example"]
+        self.sh("git", *person, "tag", "-am", "x", "v1")
+        self.assertIn("person@mail.example", self.sh("git", "push", "origin", "v1", ok=False).stderr)
+        self.sh("git", "tag", "-am", "x", "v2", "v1")
+        self.assertIn("person@mail.example", self.sh("git", "push", "origin", "v2", ok=False).stderr)
+        self.sh("git", "commit", "-qm", "x\n\nCo-authored-by: P <person@mail.example>", "--allow-empty")
+        self.assertIn("person@mail.example", self.push("refs/heads/topic").stderr)
+        self.sh("git", *person, "commit", "-q", "--amend", "-m", "x", "--allow-empty")
+        self.sh("git", *person, "commit", "-q", "--amend", "--reset-author", "-m", "x", "--allow-empty")
+        self.assertIn("person@mail.example", self.push("refs/heads/topic").stderr)
+        self.assertIn("person@mail.example", self.sh("git", "push", f"{self.remote}/", "HEAD:topic", ok=False).stderr)
+        # A clone from before the public history was replaced believes that this commit is public.
+        self.sh("git", "update-ref", "refs/remotes/origin/old", "HEAD")
+        self.assertIn("person@mail.example", self.push("refs/heads/topic").stderr)
+        self.sh("git", "push", "private", "HEAD:topic")
+        self.sh("git", "commit", "-q", "--amend", "--reset-author", "-m", "x", "--allow-empty")
+        self.assertEqual(self.push("refs/heads/topic").returncode, 0)
+
+    def test_should_not_merge_a_draft_or_a_closed_one_or_push_a_tag_along(self):
+        self.ready_to_merge("commit")
+        head, before = self.sh("git", "rev-parse", "HEAD").stdout.strip(), self.main()
+        for more, says in (({"draft": True}, "is a draft"), ({"state": "closed"}, "is closed")):
+            self.pull_request(head, **more)
+            self.assertIn(says, self.check("--merge", "7", ok=False).stderr)
+        self.assertEqual(self.main(), before)
+        self.pull_request(head)
+        self.sh("git", "config", "push.followTags", "true")
+        self.sh("git", "tag", "-am", "x", "v1")
+        self.check("--merge", "7")
+        self.assertEqual((self.main(), self.sh("git", "tag", cwd=self.remote).stdout), (head, ""))
+
+    def test_should_not_merge_when_main_moves_at_the_last_moment(self):
+        self.ready_to_merge("commit")
+        other = self.sh("git", "commit-tree", "-p", "main", "-m", "other", "main^{tree}").stdout.strip()
+        self.sh("git", "push", "-q", "origin", f"{other}:refs/heads/other")
+        # A git that moves main just before it pushes.
+        real, git = shutil.which("git"), self.tmp / "bin/git"
+        git.write_text(f'#!/bin/sh\ncase "$*" in *" push "*) {real} -C {self.remote} update-ref refs/heads/main {other};; esac\nexec {real} "$@"\n')
+        git.chmod(0o755)
+        self.assertNotEqual(self.check("--merge", "7", ok=False).returncode, 0)
+        self.assertEqual(self.main(), other)
+
+    def pull_request(self, head, **more):
+        (self.tmp / "pr.json").write_text(json.dumps({"head": {"sha": head}, "base": {"ref": "main"}, "state": "open", "draft": False, **more}))
 
     def test_should_format_the_file_that_claude_edited(self):
         event = lambda path: json.dumps({"tool_input": {"file_path": str(path)}})

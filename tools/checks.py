@@ -12,6 +12,7 @@ TOOLS = {"rust": ["cargo", "--version", "--verbose"], "python": [sys.executable,
          "xcode": ["xcodebuild", "-version"]}
 FORMATTERS = {".rs": ["rustfmt", "--edition", "2024"]}
 LINT = "clippy"
+PUBLIC = "airbugg/leansim"  # no commit pushed there may carry a personal address
 
 
 def cargo(name, *run, **more):

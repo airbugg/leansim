@@ -5,7 +5,7 @@ Checks run on your own machine. There is no hosted CI.
 ```sh
 tools/check.py --hooks   # once per clone: commits and pushes then run what they need
 tools/check.py           # everything, before a merge
-tools/check.py --merge 7 # merge pull request 7, if its exact commit has passed
+tools/check.py --merge 7 # merge pull request 7 by pushing its exact commit to main, if it has passed. Don't use GitHub's merge button: it can publish your private address
 ```
 
 | When | What has to pass | About |

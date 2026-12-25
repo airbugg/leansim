@@ -7,7 +7,11 @@
                               `leansim queue run --sims 0`. Then the full run has only the simulator checks left.
   tools/check.py --hooks      set up git: a commit needs the instant checks, a push the quick ones, main and tags all
   tools/check.py --list       what has passed for the current commit
-  tools/check.py --merge 29   merge that pull request, if its exact commit has passed everything
+  tools/check.py --merge 29   merge that pull request by pushing its exact commit to main, if it has passed everything.
+                              GitHub's own merge would add a commit with the account's private address.
+
+A push or merge to the public repository that tools/checks.py names is refused if a commit in it carries a personal
+address: anyone could read it there, also in a branch.
 
 tools/checks.py lists the checks. A pass is stored in the git folder under a hash of the check's commands, its tools
 and its committed inputs. So only committed work counts, and going back to an older version needs no new run.
@@ -21,9 +25,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARK = "# tools/check.py"
+# What --hooks added to a hook, now or in an earlier version.
+ADDED = re.compile(r"\n# (?:tools/check\.py|leansim checks)\n(?:check=.*\n)?.*--pre-(?:commit|push).*")
+NO_PERSON = re.compile(r"noreply@.+|.+@users\.noreply\.github\.com")
 STAGES = ["commit", "push", "merge"]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.dont_write_bytecode = True
+import checks
 from checks import CHECKS, FORMATTERS, LINT, TOOLS
 
 
@@ -159,28 +167,55 @@ def run(stage, simulators_too=True):
     return not failed
 
 
-def repository():
-    return "/".join(re.split(r"[/:]", git("remote", "get-url", "origin").removesuffix(".git"))[-2:])
+def repository(url=None):
+    return "/".join(re.split(r"[/:]", (url or git("remote", "get-url", "origin")).rstrip("/").removesuffix(".git"))[-2:])
 
 
 def gh(*args):
     return subprocess.run(["gh", "api", *args], capture_output=True, text=True, env=environment())
 
 
+def refuse_personal(url, pushed):
+    """Stops when pushing this commit or tag there would publish a personal address."""
+    if repository(url).lower() != getattr(checks, "PUBLIC", "").lower():
+        return
+    # What is public already is asked anew: this clone's own idea of it can be older than the repository.
+    public = "refs/checks/public"
+    known = subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "--no-tags", url, f"+refs/heads/main:{public}"],
+                           capture_output=True)
+    lines = git("log", "--format=%h <%ae> <%ce> %(trailers:only,unfold,separator=%x20)", pushed,
+                *([] if known.returncode else [f"^{public}"])).splitlines()
+    while git("cat-file", "-t", pushed) == "tag":
+        tag = git("cat-file", "tag", pushed)
+        lines.append(f"{pushed[:9]} " + re.search("^tagger .*", tag, re.M)[0])
+        pushed = re.match("object (.*)", tag)[1]
+    personal = [f"{line.split()[0]} {address}" for line in lines
+                for address in dict.fromkeys(re.findall(r"<([^<>]*@[^<>]*)>", line)) if not NO_PERSON.fullmatch(address)]
+    if personal:
+        sys.exit("Refused: this would publish a personal address.\n" + "\n".join(personal))
+
+
 def merge(number):
     commit, repo = git("rev-parse", "HEAD"), repository()
-    pr = json.loads(gh(f"repos/{repo}/pulls/{number}").stdout)
+    answer = gh(f"repos/{repo}/pulls/{number}")
+    if answer.returncode:
+        sys.exit(f"GitHub didn't answer about PR {number}: {answer.stderr.strip()}")
+    pr = json.loads(answer.stdout)
     if pr["head"]["sha"] != commit:
         sys.exit(f"Check out {pr['head']['sha'][:9]} first: that is what PR {number} would merge.")
-    git("fetch", "-q", "origin", pr["base"]["ref"])
+    if pr["state"] != "open" or pr["draft"]:
+        sys.exit(f"PR {number} is {'a draft' if pr['draft'] else pr['state']}.")
+    git("fetch", "-q", "origin", f"refs/heads/{pr['base']['ref']}")
     # Then the merge has exactly the files that were checked.
     if git("merge-base", "HEAD", "FETCH_HEAD") != git("rev-parse", "FETCH_HEAD"):
         sys.exit(f"Merge {pr['base']['ref']} into the branch and run the checks again.")
     names = [c["name"] for c in missing(commit, "merge")]
     if names:
         sys.exit(f"Not passed: {', '.join(names)}. Run tools/check.py.")
-    done = gh("-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", f"sha={commit}", "-f", "merge_method=merge")
-    sys.exit(done.stderr if done.returncode else 0)
+    refuse_personal(git("remote", "get-url", "--push", "origin"), commit)
+    # Without force, so git refuses it when the base has moved since. GitHub then marks the pull request as merged.
+    done = subprocess.run(["git", "-C", str(ROOT), "push", "--no-follow-tags", "origin", f"{commit}:refs/heads/{pr['base']['ref']}"])
+    sys.exit(done.returncode)
 
 
 def install_hooks():
@@ -196,14 +231,15 @@ def install_hooks():
     for name in ("pre-commit", "pre-push"):
         hook = folder / name
         text = hook.read_text() if hook.exists() else "#!/bin/sh\n"
-        if MARK in text:
-            continue
+        # Git gives this hook the address that it pushes to. In the environment, as older branches take no such argument.
+        run = 'exec env PUSH_URL="$2" python3' if name == "pre-push" else "exec python3"
+        text = ADDED.sub("", text)
         if not re.match(r"#!\s*\S*(/| )(ba|z)?sh\b", text):
             sys.exit(f"{hook} is not a shell script. Add this to it: tools/check.py --{name}")
         hook.parent.mkdir(exist_ok=True)
         # A checkout from before this file has nothing to run.
         hook.write_text(text.rstrip("\n") + f'\n{MARK}\ncheck="$(git rev-parse --show-toplevel)/tools/check.py"\n'
-                        f'[ ! -f "$check" ] || exec python3 "$check" --{name}\n')
+                        f'[ ! -f "$check" ] || {run} "$check" --{name}\n')
         hook.chmod(0o755)
 
 
@@ -219,10 +255,12 @@ def pre_commit():
 
 
 def pre_push():
+    url = os.environ.get("PUSH_URL") or git("remote", "get-url", "--push", "origin")
     for line in sys.stdin:
         _, commit, ref, _ = line.split()
         if not commit.strip("0"):
             continue
+        refuse_personal(url, commit)
         stage = "merge" if ref == "refs/heads/main" or ref.startswith("refs/tags/") else "push"
         if ref.startswith("refs/tags/"):
             commit = git("rev-parse", commit + "^{commit}")
