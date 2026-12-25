@@ -30,7 +30,8 @@ launched emulator with identical read-only arguments also counts as a pool membe
 
 Preparation refuses an AVD that is already running and leaves that emulator
 alone. If preparation fails later, look at `android list`. If it left its own
-emulator running, run `android off <serial>` and, once that succeeds,
-`android stop <serial>`. Then prepare again. If that reports an interrupted slim,
-start the AVD with `android start <avd> --profile ci --wait`, run the same two
-commands and prepare once more.
+emulator running, with the serial and PID from the error message, run
+`android off <serial>` and, once that succeeds, `android stop <serial>`. Then
+prepare again. If that reports an interrupted slim, start the AVD with
+`android start <avd> --profile ci --wait`, run the same two commands and prepare
+once more.

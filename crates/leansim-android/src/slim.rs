@@ -112,6 +112,15 @@ impl Paths {
         let result = guest.run(action, &mut report);
         cancel::check_cancelled()?;
         result.map_err(io::Error::other)?;
+        if !matches!(action, SlimAction::Status) {
+            let saved = guest.persist();
+            cancel::check_cancelled()?;
+            saved.map_err(|e| {
+                io::Error::other(format!(
+                    "leansim_slim journal may not be on disk yet, run the same command again: {e}"
+                ))
+            })?;
+        }
         Ok(report)
     }
 
@@ -224,22 +233,16 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
         Ok(expected)
     }
 
-    fn finish(&mut self, before: &str, journal: Option<&Journal>) -> Result<()> {
-        self.save(before, journal)?;
-        self.persist()
-    }
-
     // Android writes settings to disk some time after a change. An emulator
-    // stopped before that cold boots with the previous journal. Paths with
+    // stopped before that cold boots with the previous journal. Commands with
     // nothing to change need this too: the run before may have failed here.
     fn persist(&mut self) -> Result<()> {
         let req = request::persist()?;
-        self.request(&req)
-            .and_then(|out| match req.frames(&out)?.as_slice() {
-                ["", ""] => Ok(()),
-                _ => Err("unexpected output"),
-            })
-            .map_err(|_| "leansim_slim journal may not be on disk yet, run the same command again")
+        let out = self.request(&req)?;
+        if req.frames(&out)? != ["", ""] {
+            return Err("unexpected output from sync");
+        }
+        Ok(())
     }
 
     fn packages(&mut self, only: Option<&Entries>) -> Result<Packages> {
@@ -326,9 +329,7 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
                     let pruned = journal.mark_applied(&installed);
                     report.journal = (!journal.originals.is_empty()).then_some(journal);
                     if pruned {
-                        self.finish(&raw, report.journal.as_ref())?;
-                    } else {
-                        self.persist()?;
+                        self.save(&raw, report.journal.as_ref())?;
                     }
                     report.still_enabled = enabled(&installed, selected.into_iter());
                     return Ok(());
@@ -338,7 +339,7 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
             SlimAction::Off => {
                 self.prepared(PreparedMarker::Clear)?;
                 let Some(j) = previous else {
-                    return self.persist();
+                    return Ok(());
                 };
                 let installed = self.packages(Some(&j.originals))?;
                 plan::off(&installed, j)
@@ -368,6 +369,7 @@ impl<F: FnMut(&Request) -> Result<Vec<u8>>> Guest<F> {
             report.still_enabled = enabled(&after, selected.into_iter());
         }
         report.journal = (!journal.originals.is_empty()).then_some(journal);
-        self.finish(&written, report.journal.as_ref())
+        self.save(&written, report.journal.as_ref())?;
+        Ok(())
     }
 }
