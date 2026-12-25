@@ -302,17 +302,19 @@ class OneLiner(unittest.TestCase):
         self.git("init", "-q", "-b", "main"); self.commit("one")
 
     def tool(self, name, body, folder=None):
+        # A new file each time: macOS sometimes kills a program that was overwritten in place after it had run.
         path = os.path.join(folder or self.fake, name)
-        with open(path, "w") as f: f.write("#!/bin/sh\n" + body + "\n")
-        os.chmod(path, 0o755)
+        with open(path + ".new", "w") as f: f.write("#!/bin/sh\n" + body + "\n")
+        os.chmod(path + ".new", 0o755); os.replace(path + ".new", path)
 
     def rust(self, version, cargo=None):
         self.tool("rustc", f"echo 'rustc {version} (test)'")
-        # Installs a leansim that prints the revision of the source it was given.
+        # Installs a leansim that prints the revision of the source it was given, by renaming like the real cargo.
         self.tool("cargo", f"""[ "$1" != --version ] || {{ echo 'cargo {cargo or version} (test)'; exit 0; }}
 mkdir -p "$HOME/.local/bin"
-printf '#!/bin/sh\\necho %s\\n' "$(cat revision)" > "$HOME/.local/bin/leansim"
-chmod +x "$HOME/.local/bin/leansim\"""")
+printf '#!/bin/sh\\necho %s\\n' "$(cat revision)" > "$HOME/.local/bin/leansim.new"
+chmod +x "$HOME/.local/bin/leansim.new"
+mv -f "$HOME/.local/bin/leansim.new" "$HOME/.local/bin/leansim\"""")
 
     def git(self, *args):
         return subprocess.run(["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@t", *args],
