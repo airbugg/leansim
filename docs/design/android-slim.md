@@ -162,7 +162,9 @@ earlier run may have failed at this point. Android writes settings to disk some 
 change, so an emulator stopped at once could cold boot with the old journal, and
 `template prepare` would refuse it as interrupted. In our tests waiting 3 s was not always
 enough and waiting 3 s plus `sync` was. If this step fails, the command fails and says that
-the journal may not be on disk yet; running the same command again repeats it.
+the journal may not be on disk yet. Running the same command again repeats it, but only after
+checking that the AVD, serial and pid in the message still belong together: the serial may
+have gone to another emulator.
 
 `status` reports journal state and contents, installed catalog system packages with their
 effective states and user overrides, and drift (journaled but re-enabled or selected by

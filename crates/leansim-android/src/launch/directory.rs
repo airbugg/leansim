@@ -92,7 +92,7 @@ impl Directory {
 mod tests {
     use super::*;
     use crate::tests::Fixture;
-    use std::fs;
+    use std::{fs, time::Instant};
 
     #[test]
     fn independent_directory_descriptors_serialize_without_lock_files() {
@@ -110,7 +110,12 @@ mod tests {
         };
         assert_eq!(probe(), -1);
         drop(first);
-        assert_eq!(probe(), 0);
+        // A program another test starts right now shares the lock until its exec.
+        let end = Instant::now() + Duration::from_secs(5);
+        while probe() != 0 {
+            assert!(Instant::now() < end, "still locked");
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(fs::read_dir(path).unwrap().count(), 1);
     }
 }

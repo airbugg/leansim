@@ -241,6 +241,7 @@ fn a_second_run_saves_a_journal_the_first_could_not() {
         let error = d.run(&f, action()).unwrap_err().to_string();
         assert!(error.contains("may not be on disk yet"), "{error}");
         assert!(error.contains("shell marker"), "{error}");
+        assert!(error.contains("two on emulator-5556 with pid "), "{error}");
         assert_eq!((d.journal.as_str(), d.disk.as_str()), (new, old));
         d.fault = Fault::None;
         assert!(d.run(&f, action()).unwrap().changed.is_empty());

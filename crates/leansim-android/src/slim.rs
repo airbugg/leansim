@@ -116,8 +116,11 @@ impl Paths {
             let saved = guest.persist();
             cancel::check_cancelled()?;
             saved.map_err(|e| {
+                // The serial may belong to another emulator by now.
                 io::Error::other(format!(
-                    "leansim_slim journal may not be on disk yet, run the same command again: {e}"
+                    "leansim_slim journal may not be on disk yet: {e}. If `leansim android list` \
+                     still shows {} on {} with pid {}, run the same command again",
+                    avd.name, inst.serial, inst.pid
                 ))
             })?;
         }

@@ -150,7 +150,7 @@ This location identifies the launcher, qemu executables and package metadata.
 | `<sdk>/emulator/source.properties` | Read installed emulator package revision. |
 | `<sdk>/platform-tools/source.properties` | Read installed platform-tools revision for doctor. No dependency on the installed adb version. |
 | `host:version` | Read and record the existing server's hexadecimal protocol version. Any parseable version is accepted. |
-| `host:devices-l` | Read the server transport table twice. Require a unique online emulator serial without a USB marker and a unique positive transport ID. Discard the table without logging it. |
+| `host:devices-l` | Before guest access, read the server transport table twice. Require a unique online emulator serial without a USB marker and a unique positive transport ID. `template prepare` also reads it once before launch, only to see that the server answers. Discard the table without logging it. |
 | `host:transport-id:<N>` | On a new connection select only the numeric ID verified for the local qemu instance. Keep this connection open while rechecking the table on another connection. |
 | `shell:dumpsys meminfo` | Fixed literal for measurement. Extract total, free, used and signed lost RAM in KiB. Discard raw output. |
 | `shell:getprop sys.boot_completed` | Require `1` for guest readiness during launch. |
