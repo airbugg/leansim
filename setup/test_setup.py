@@ -293,13 +293,16 @@ class OneLiner(unittest.TestCase):
         self.top = os.path.realpath(tmp.name)
         self.home, self.repo, self.fake = (os.path.join(self.top, n) for n in ("my home", "repo", "fake"))
         for d in (self.home, self.fake): os.mkdir(d)
-        with open(os.path.join(HERE, "..", "install.sh")) as f: self.script = f.read()
+        with open(os.path.join(HERE, "..", "install.sh")) as f: self.unstamped = f.read()
+        self.tool("curl", "exit 1")  # only the old one-liner should need a download
+        self.tool("getconf", f'[ "$1" = DARWIN_USER_TEMP_DIR ] && echo {shlex.quote(self.top)}/')
         self.made = os.path.join(self.top, "made")  # every temporary folder the installer creates
         self.tool("mktemp", f"/usr/bin/mktemp \"$@\" | tee -a '{self.made}'")
         self.tool("uname", "echo Darwin"); self.tool("xcrun", "exit 0"); self.rust("1.95.0")
         os.mkdir(self.repo)
         subprocess.run(["cp", "-R", os.path.join(HERE, "..", "Cargo.toml"), HERE, self.repo], check=True)
         self.git("init", "-q", "-b", "main"); self.commit("one")
+        self.script = self.stamp()
 
     def tool(self, name, body, folder=None):
         # A new file each time: macOS sometimes kills a program that was overwritten in place after it had run.
@@ -324,6 +327,22 @@ mv -f "$HOME/.local/bin/leansim.new" "$HOME/.local/bin/leansim\"""")
         with open(os.path.join(self.repo, "revision"), "w") as f: f.write(name)
         self.git("add", "-A"); self.git("commit", "-qm", name)
 
+    def stamp(self):
+        return subprocess.run(["sh", "tools/stamp_install.sh", self.git("rev-parse", "HEAD")],
+                              cwd=os.path.join(HERE, ".."), capture_output=True, text=True, check=True).stdout
+
+    def download(self, body, status=0):
+        # Serve the file only once so following an unstamped download cannot loop forever.
+        asset = os.path.join(self.top, "asset")
+        with open(asset, "w") as f: f.write(body)
+        self.tool("curl", f"""set -e
+case " $* " in *" --proto =https "*) ;; *) exit 2 ;; esac
+case " $* " in *" --proto-redir =https "*) ;; *) exit 2 ;; esac
+case " $* " in *" https://github.com/airbugg/leansim/releases/latest/download/install.sh "*) ;; *) exit 2 ;; esac
+cat {shlex.quote(asset)}
+rm {shlex.quote(asset)}
+exit {status}""")
+
     def run_it(self, *args, script=None, path="", repo=None, **env):
         # Git swaps the address in install.sh for the local repository.
         r = subprocess.run(["sh", "-s", "--", *args], input=self.script if script is None else script, capture_output=True, text=True,
@@ -331,7 +350,10 @@ mv -f "$HOME/.local/bin/leansim.new" "$HOME/.local/bin/leansim\"""")
                                 "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.file://{repo or self.repo}.insteadOf",
                                 "GIT_CONFIG_VALUE_0": "https://github.com/airbugg/leansim", **env})
         if os.path.exists(self.made):
-            with open(self.made) as f: self.assertEqual([d for d in f.read().split("\n") if d and os.path.exists(d)], [], r)
+            with open(self.made) as f:
+                for d in f.read().splitlines():
+                    self.assertEqual(os.path.dirname(d), self.top)
+                    self.assertFalse(os.path.exists(d), r)
         return r
 
     def ok(self, *args, **kw):
@@ -346,19 +368,54 @@ mv -f "$HOME/.local/bin/leansim.new" "$HOME/.local/bin/leansim\"""")
 
     def test_install_and_update(self):
         self.ok(); self.assertEqual(self.installed(), "one"); self.assertEqual(os.listdir(self.home), [".local"])  # no Claude Code here
-        self.commit("two"); self.ok(); self.assertEqual(self.installed(), "two")
+        self.commit("two"); self.ok(script=self.stamp()); self.assertEqual(self.installed(), "two")
 
-    def test_installs_main_even_if_another_branch_is_the_default(self):
+    def test_release_installs_its_commit_after_main_moves(self):
+        self.commit("two")
         self.git("checkout", "-qb", "other"); self.commit("other")
         self.ok(); self.assertEqual(self.installed(), "one")
 
+    def test_fetch_of_a_different_commit_stops_before_setup(self):
+        self.commit("two")
+        self.tool("git", '''if [ "$3" = fetch ]; then
+  exec /usr/bin/git -C "$2" fetch -q --depth 1 -- "$GIT_CONFIG_VALUE_0" refs/heads/main
+fi
+exec /usr/bin/git "$@"''')
+        self.refused("does not match the release commit")
+
+    def test_old_one_liner_follows_latest_release_and_passes_flags(self):
+        claude = os.path.join(self.home, ".claude"); os.mkdir(claude)
+        self.commit("two")
+        self.download(self.script)
+        self.ok("--no-claude", script=self.unstamped)
+        self.assertEqual(self.installed(), "one"); self.assertEqual(os.listdir(claude), [])
+        self.download(self.stamp())
+        self.ok("--no-hooks", script=self.unstamped)
+        self.assertEqual(self.installed(), "two"); self.assertEqual(sorted(os.listdir(claude)), ["CLAUDE.md", "skills"])
+
+    def test_failed_download_never_runs_even_a_valid_script(self):
+        self.download(self.script, status=22)
+        self.refused("Could not download", script=self.unstamped)
+
+    def test_invalid_download_never_runs_or_falls_back_to_main(self):
+        for body in ("<html>not found</html>", self.unstamped, "commit=" + "a" * 39, "commit=" + "a" * 41,
+                     "commit=" + "A" * 40, "commit=" + "g" * 40):
+            with self.subTest(body=body[:50]):
+                self.download(body)
+                self.refused("missing a valid release commit", script=self.unstamped)
+
     def test_interrupted_install_cleans_up(self):
-        for sig, code in ("TERM", 143), ("INT", 130):
+        for sig, code in ("TERM", 143), ("INT", 130), ("HUP", 143):
             with self.subTest(sig):
                 self.rust("1.95.0")
                 with open(os.path.join(self.fake, "cargo"), "a") as f: f.write(f"kill -{sig} 0; sleep 5\n")  # the whole group, like Ctrl-C
                 if os.path.exists(self.made): os.remove(self.made)
-                self.assertEqual(self.run_it().returncode, code); self.assertTrue(os.path.getsize(self.made))
+                if sig == "HUP":
+                    self.download(self.script)
+                    self.assertEqual(self.run_it(script=self.unstamped).returncode, code)
+                    with open(self.made) as f: self.assertEqual(len(f.readlines()), 2)
+                else:
+                    self.assertEqual(self.run_it().returncode, code); self.assertTrue(os.path.getsize(self.made))
 
     def test_claude_code_part_and_both_ways_to_skip_it(self):
         claude = os.path.join(self.home, ".claude"); os.mkdir(claude)

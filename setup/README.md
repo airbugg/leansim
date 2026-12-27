@@ -1,17 +1,23 @@
 # What the installer does
 
-The one-line installer in the [README](../README.md#install) runs `install.sh`. That script stops unless Xcode is
-installed. If there is no Rust, it runs `brew install rust`, which may also update other Homebrew packages. It then
-fetches the source into a temporary folder, runs `setup/install.sh` from it and deletes the folder. Rerunning it updates
-leansim.
+The [one-liner](../README.md#install) runs `install.sh` from the latest published release. Run it again to update.
+Add `--no-claude` to install only the command.
+
+```sh
+curl -fsSL https://github.com/airbugg/leansim/releases/latest/download/install.sh | sh -s -- --no-claude
+```
+
+The installer checks for Xcode. If Rust is missing, it runs `brew install rust`, which may also update other Homebrew
+packages. It fetches the release commit into a private temporary folder and checks that the full commit hash matches
+the one in the installer. Then it runs `setup/install.sh` and deletes the folder.
 
 `setup/install.sh` builds leansim from the source it sits in and sets up Claude Code to use it. It needs Xcode with a
 simulator runtime, and Rust 1.95 or later.
 
 ## On a work Mac
 
-The one-liner runs whatever is on `main` at that moment. To install only code that your security team has reviewed, give
-them `SECURITY.md` and this page, then use a clone at the commit they approved:
+To install only code that your security team has reviewed, give them `SECURITY.md` and this page.
+Then use a clone at the commit they approved.
 
 ```sh
 commit=<the full 40-character commit they approved>
@@ -33,11 +39,9 @@ To build from a clone, run `setup/install.sh` in it. For only the command, with 
 cargo install --locked --path crates/leansim-cli
 ```
 
-### From a release
+### Install the prebuilt command
 
-No release is published yet. When there is one:
-
-Download `leansim` and `leansim.sha256` from the same [release](https://github.com/airbugg/leansim/releases). The executable contains Apple silicon and Intel builds. Keep both filenames unchanged and run the check in their directory.
+Download `leansim` and `leansim.sha256` from the same [release](https://github.com/airbugg/leansim/releases). The executable runs on Apple silicon and Intel. Keep both filenames unchanged and run this check in their directory.
 
 ```sh
 shasum -c leansim.sha256

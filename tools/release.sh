@@ -12,6 +12,8 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 tag=v$version
 commit=$(git rev-parse HEAD)
 [ -n "${DRY_RUN:-}" ] || {
+  enabled=$(gh api repos/airbugg/leansim/immutable-releases --jq .enabled) && [ "$enabled" = true ] ||
+    die "Enable immutable releases in repository Settings, General, Releases before building."
   [ "$(git ls-remote origin "refs/tags/$tag^{}" "refs/tags/$tag" | sort -k2 | tail -1 | cut -f1)" = "$commit" ] ||
     die "Cargo.toml says $version, but $tag on GitHub is not this commit."
   if found=$(gh release view "$tag" 2>&1); then die "$tag is already released, or a draft of it exists."; fi
@@ -21,6 +23,7 @@ tools/check.py
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+sh tools/stamp_install.sh "$commit" > "$out/install.sh"
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
   rustup target add "$target"
   cargo build --release --locked -p leansim-cli --target "$target"
@@ -37,5 +40,5 @@ cp NOTICE "$out/"
 cd "$out"
 shasum -a 256 leansim > leansim.sha256
 [ -z "${DRY_RUN:-}" ] || { ls -l; exit; }
-gh release create "$tag" leansim leansim.sha256 --repo airbugg/leansim --draft --verify-tag \
+gh release create "$tag" leansim leansim.sha256 install.sh --repo airbugg/leansim --draft --verify-tag \
   --title "leansim $tag" --notes-file NOTICE

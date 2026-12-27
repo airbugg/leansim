@@ -20,4 +20,7 @@ If you open the clone in Claude Code, it sets up the git hooks by itself, only i
 
 A test has to fail when the behavior it describes breaks. To find code whose tests wouldn't notice, install [cargo-mutants](https://mutants.rs) and run `cargo mutants --in-diff <(git diff main)`.
 
-To release, push a tag such as `v0.2.0` and run `tools/release.sh` on a Mac. It uploads a draft.
+## Releasing
+
+Push the tag that matches the version in `Cargo.toml`, such as `v0.2.0`. Run `tools/release.sh` on a Mac at that commit.
+Read the draft on GitHub, check the files and publish it. New installs and updates get a fix only after you release it.

@@ -33,10 +33,10 @@ A new iPhone simulator runs over 200 processes. Many of them do things your app 
 You need a Mac with Xcode and at least one simulator. On a work Mac, show your security team [SECURITY.md](SECURITY.md) and [what the installer does](setup/README.md) first.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/airbugg/leansim/main/install.sh | sh
+curl -fsSL https://github.com/airbugg/leansim/releases/latest/download/install.sh | sh
 ```
 
-This builds leansim from source and puts it in `~/.local/bin`. It needs Rust 1.95 or later. If you have no Rust, it installs Rust with Homebrew. If yours is older, it stops and tells you how to update.
+This builds the latest published release from source and puts leansim in `~/.local/bin`. It needs Rust 1.95 or later. If you have no Rust, it installs Rust with Homebrew. If yours is older, it stops and tells you how to update.
 
 > [!IMPORTANT]
 > If you use Claude Code, the installer also changes your settings for every project: it adds a skill, a section in `~/.claude/CLAUDE.md` and a hook that checks Bash commands. [What they do](#use-it-with-claude-code). To install only the command, end the line with `| sh -s -- --no-claude`.
