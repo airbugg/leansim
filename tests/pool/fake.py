@@ -55,12 +55,13 @@ def simctl(verb, *args):
                 sims["OTHER"] = {"name": "iPhone of another job", "state": "Booted"}
     elif verb == "clone":
         if BUG in ("late clone", "forgets clones"):  # CoreSimulator goes on after its command was killed.
-            if os.fork() == 0:
+            child = os.fork()
+            if child == 0:
                 os.setsid()
                 time.sleep(1)
                 add(args[1])
                 os._exit(0)
-            time.sleep(1.1)
+            os.waitpid(child, 0)  # It takes longer on a busy Mac.
             with state() as sims:
                 print(*[u for u, d in sims.items() if d["name"] == args[1]])
         else:
