@@ -61,6 +61,8 @@ CHECKS = [
                   [sys.executable, "tests/pool/accept.py", LEANSIM, "--max", "2", "--keep-going", "--out", "target/pool.json"]),
     # It exits with 0 also when it had to leave something out.
     on_simulators("build with Xcode", "tests/build",
+                  # Here and not in the installer's check, which can run as a user that has no simulators.
+                  [LEANSIM, "list"],
                   [sys.executable, "tests/build/accept.py", "--leansim", LEANSIM, "--logs", "target/build-logs",
                    "--out", "target/build.json"],
                   [sys.executable, "-c", "import json, sys; verdict = json.load(open('target/build.json'))['verdict']; "

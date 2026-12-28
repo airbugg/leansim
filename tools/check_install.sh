@@ -22,7 +22,6 @@ test ! -e "$HOME/.claude"
 export HOME="$work/claude home"; mkdir -p "$HOME/.claude"
 sh < "$work/install.sh"
 "$HOME/.local/bin/leansim" version | grep -F "(commit $(git rev-parse HEAD))"
-"$HOME/.local/bin/leansim" list
 test -x "$HOME/.claude/hooks/leansim-guard.py"
 test -f "$HOME/.claude/skills/leansim-simulators/SKILL.md"
 
