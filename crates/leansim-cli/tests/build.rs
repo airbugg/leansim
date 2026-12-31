@@ -10,6 +10,8 @@ const CACHE: &str = "/tmp/leansim test cache";
 fn build(env: &[(&str, &str)], options: &[&str], command: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_leansim"))
         .env_clear()
+        // The user that runs the checks on our Mac has no home folder in its account record.
+        .envs(std::env::var_os("HOME").map(|home| ("HOME", home)))
         .envs(env.iter().copied())
         .args(["build", "--cache-dir", CACHE])
         .args(options)

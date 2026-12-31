@@ -341,7 +341,7 @@ Debug builds alone accept `LEANSIM_QUEUE_TEST_DIR` for a private fixture folder 
 
 For Apple commands every child process, except commands you give to `leansim build`, `leansim queue run` or `leansim queue submit`, has `SIMCTL_CHILD_*` and `DYLD_*` removed from its environment. `DEVELOPER_DIR` is preserved. Runtime job paths come from simctl's runtime listing. On interruption leansim cancels outstanding Apple commands and kills and reaps their children. After cancellation, clone rollback and boot-state restoration run with fresh deadlines and the original identity checks. Superseding one watch pass cancels and reaps only its own children. Outside the queue a second interrupt exits immediately.
 
-It writes only these files:
+It writes only these files. `~` is the home folder from the account record, not `HOME`. Only an account whose record says `/var/empty`, which macOS gives service accounts, uses `HOME`:
 
 | Path | Why |
 |---|---|
