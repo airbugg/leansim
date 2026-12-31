@@ -23,7 +23,8 @@ pub fn account_home() -> Option<PathBuf> {
 }
 
 fn writable_home(recorded: PathBuf, env: Option<PathBuf>) -> PathBuf {
-    match env {
+    // Without a trailing slash, which would make the check below follow a link.
+    match env.map(|env| env.components().collect::<PathBuf>()) {
         Some(env) if recorded == Path::new("/var/empty") && is_private_folder(&env) => env,
         _ => recorded,
     }
@@ -83,7 +84,9 @@ mod tests {
         let home = |recorded: &str, env: &Path| writable_home(recorded.into(), Some(env.into()));
         assert_eq!(home("/var/empty", &own), own);
         assert_eq!(home("/Users/me", &own), Path::new("/Users/me"));
+        let link_with_slash = link.join("");
         for refused in [
+            &link_with_slash,
             &shared,
             &link,
             &missing,

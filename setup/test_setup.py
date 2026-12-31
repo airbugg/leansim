@@ -405,9 +405,14 @@ exec /usr/bin/git "$@"''')
                 self.refused("missing a valid release commit", script=self.unstamped)
 
     def test_only_a_full_hash_is_stamped(self):
-        for commit in ("", "main", "a" * 39, "A" * 40, "a" * 40 + "\n"):
+        for commit in ("", "main", "a" * 39, "A" * 40, "é" * 40, "a" * 40 + "\n"):
             r = subprocess.run(["sh", "tools/stamp_install.sh", commit], cwd=os.path.join(HERE, ".."), capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0, commit); self.assertEqual(r.stdout, "")
+
+    def test_a_bad_commit_stops_before_anything_is_installed(self):
+        self.tool("cargo", "exit 1"); self.tool("brew", f"touch '{self.top}/brewed'")
+        self.refused("no valid release commit", script=self.unstamped.replace("  commit=\n", "  commit=main\n"))
+        self.assertFalse(os.path.exists(os.path.join(self.top, "brewed")))
 
     def test_interrupted_install_cleans_up(self):
         for sig, code in ("TERM", 143), ("INT", 130), ("HUP", 143):

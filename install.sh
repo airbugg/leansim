@@ -38,6 +38,7 @@ main() {
     sh "$src/install.sh" "$@"
     return
   fi
+  printf '%s\n' "$commit" | LC_ALL=C grep -Eqx '[0-9a-f]{40}' || die "This installer has no valid release commit."
 
   xcrun -f simctl >/dev/null 2>&1 ||
     die "Xcode is missing or not selected. Install it from the App Store, open it once, then rerun this."
