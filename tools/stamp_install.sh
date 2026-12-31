@@ -1,13 +1,15 @@
 #!/bin/sh
 # Print the release installer with its one empty commit line filled in.
 set -eu
-LC_ALL=C awk -v commit="$1" '
+case $1 in *[!0-9a-f]*) commit= ;; *) commit=$1 ;; esac
+[ "${#commit}" = 40 ] || { echo "Give the full commit hash." >&2; exit 1; }
+LC_ALL=C awk -v commit="$commit" '
   /^[[:blank:]]*commit=/ { assignments++ }
   /^[[:blank:]]*commit=$/ { $0 = $0 commit; stamped = 1 }
   { print }
   END {
-    if (assignments != 1 || !stamped || length(commit) != 40 || commit !~ /^[0-9a-f]+$/) {
-      print "Expected one empty commit line in install.sh and a full commit hash." > "/dev/stderr"
+    if (assignments != 1 || !stamped) {
+      print "Expected one empty commit line in install.sh." > "/dev/stderr"
       exit 1
     }
   }

@@ -399,10 +399,15 @@ exec /usr/bin/git "$@"''')
 
     def test_invalid_download_never_runs_or_falls_back_to_main(self):
         for body in ("<html>not found</html>", self.unstamped, "commit=" + "a" * 39, "commit=" + "a" * 41,
-                     "commit=" + "A" * 40, "commit=" + "g" * 40):
+                     "commit=" + "A" * 40, "commit=" + "g" * 40, self.unstamped + "commit=" + "a" * 40):
             with self.subTest(body=body[:50]):
                 self.download(body)
                 self.refused("missing a valid release commit", script=self.unstamped)
+
+    def test_only_a_full_hash_is_stamped(self):
+        for commit in ("", "main", "a" * 39, "A" * 40, "a" * 40 + "\n"):
+            r = subprocess.run(["sh", "tools/stamp_install.sh", commit], cwd=os.path.join(HERE, ".."), capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, commit); self.assertEqual(r.stdout, "")
 
     def test_interrupted_install_cleans_up(self):
         for sig, code in ("TERM", 143), ("INT", 130), ("HUP", 143):

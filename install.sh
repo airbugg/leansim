@@ -30,9 +30,10 @@ main() {
 
   # Older one-liners download this file from main. Only a release has a commit stamped into it.
   if [ -z "$commit" ]; then
-    curl -q -fsL --proto '=https' --proto-redir '=https' "$repo/releases/latest/download/install.sh" > "$src/install.sh" ||
+    curl -q -fsSL --proto '=https' --proto-redir '=https' "$repo/releases/latest/download/install.sh" > "$src/install.sh" ||
       die "Could not download the installer for the latest published release."
-    LC_ALL=C grep -Eq '^[[:blank:]]*commit=[0-9a-f]{40}$' "$src/install.sh" ||
+    LC_ALL=C grep -Eq '^[[:blank:]]*commit=[0-9a-f]{40}$' "$src/install.sh" &&
+      ! LC_ALL=C grep -Eq '^[[:blank:]]*commit=$' "$src/install.sh" ||
       die "The downloaded installer is missing a valid release commit."
     sh "$src/install.sh" "$@"
     return

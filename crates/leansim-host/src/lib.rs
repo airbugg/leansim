@@ -12,7 +12,8 @@ pub mod resources;
 pub mod runner;
 
 /// The home folder from the account record, whatever `HOME` says. macOS gives service accounts, such
-/// as one that only runs checks, `/var/empty`, where nobody can write. Only those use `HOME`.
+/// as one that only runs checks, `/var/empty`, where nobody can write. Only those use `HOME`, and only
+/// for a real folder that belongs to them and that nobody else can write to.
 pub fn account_home() -> Option<PathBuf> {
     let home = recorded_home()?;
     Some(writable_home(
@@ -23,9 +24,19 @@ pub fn account_home() -> Option<PathBuf> {
 
 fn writable_home(recorded: PathBuf, env: Option<PathBuf>) -> PathBuf {
     match env {
-        Some(env) if recorded == Path::new("/var/empty") && env.is_absolute() => env,
+        Some(env) if recorded == Path::new("/var/empty") && is_private_folder(&env) => env,
         _ => recorded,
     }
+}
+
+fn is_private_folder(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    // SAFETY: geteuid has no preconditions.
+    let user = unsafe { libc::geteuid() };
+    path.is_absolute()
+        && std::fs::symlink_metadata(path).is_ok_and(|folder| {
+            folder.is_dir() && folder.uid() == user && folder.mode() & 0o022 == 0
+        })
 }
 
 fn recorded_home() -> Option<PathBuf> {
@@ -54,23 +65,42 @@ pub mod listeners;
 pub mod queue;
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     #[test]
-    fn only_an_account_without_a_home_uses_the_variable() {
-        for (recorded, env, expected) in [
-            ("/Users/me", Some("/tmp/other"), "/Users/me"),
-            ("/var/empty", Some("/Users/_checker"), "/Users/_checker"),
-            ("/var/empty", Some("relative"), "/var/empty"),
-            ("/var/empty", Some(""), "/var/empty"),
-            ("/var/empty", None, "/var/empty"),
+    fn only_an_account_without_a_home_uses_a_private_home_variable() {
+        let top = std::env::temp_dir().join(format!("leansim-test-home-{}", std::process::id()));
+        let [own, shared, link, missing] =
+            ["own", "shared", "link", "missing"].map(|n| top.join(n));
+        for (folder, mode) in [(&own, 0o700), (&shared, 0o777)] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        symlink(&own, &link).unwrap();
+        let home = |recorded: &str, env: &Path| writable_home(recorded.into(), Some(env.into()));
+        assert_eq!(home("/var/empty", &own), own);
+        assert_eq!(home("/Users/me", &own), Path::new("/Users/me"));
+        for refused in [
+            &shared,
+            &link,
+            &missing,
+            Path::new("/"),
+            Path::new("."),
+            Path::new(""),
         ] {
             assert_eq!(
-                writable_home(recorded.into(), env.map(PathBuf::from)),
-                Path::new(expected),
-                "{recorded} {env:?}"
+                home("/var/empty", refused),
+                Path::new("/var/empty"),
+                "{refused:?}"
             );
         }
+        assert_eq!(
+            writable_home("/var/empty".into(), None),
+            Path::new("/var/empty")
+        );
+        std::fs::remove_dir_all(&top).unwrap();
     }
 }

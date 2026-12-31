@@ -12,7 +12,9 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 tag=v$version
 commit=$(git rev-parse HEAD)
 [ -n "${DRY_RUN:-}" ] || {
-  enabled=$(gh api repos/airbugg/leansim/immutable-releases --jq .enabled) && [ "$enabled" = true ] ||
+  enabled=$(gh api repos/airbugg/leansim/immutable-releases --jq .enabled) ||
+    die "GitHub doesn't say whether releases are immutable."
+  [ "$enabled" = true ] ||
     die "Enable immutable releases in repository Settings, General, Releases before building."
   [ "$(git ls-remote origin "refs/tags/$tag^{}" "refs/tags/$tag" | sort -k2 | tail -1 | cut -f1)" = "$commit" ] ||
     die "Cargo.toml says $version, but $tag on GitHub is not this commit."
