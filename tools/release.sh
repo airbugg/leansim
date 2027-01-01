@@ -31,6 +31,10 @@ cargo_home=${CARGO_HOME:-$HOME/.cargo}
 CARGO_ENCODED_RUSTFLAGS=$(printf -- '--remap-path-prefix=%s=/build\037--remap-path-prefix=%s=/cargo\037--remap-path-prefix=%s=/leansim' \
   "$HOME" "$cargo_home" "$PWD")
 export CARGO_ENCODED_RUSTFLAGS
+# So every source, a dependency's too, must be in one of these three folders, whatever Cargo's settings say.
+cargo metadata --locked --format-version 1 | jq -e --arg home "$HOME/" --arg cargo "$cargo_home/" --arg clone "$PWD/" \
+  'all(.packages[].manifest_path; startswith($home) or startswith($cargo) or startswith($clone))' > /dev/null ||
+  die "A source is outside the home folder, the Cargo folder and this clone, so its path would be published."
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
   rustup target add "$target"
   cargo build --release --locked -p leansim-cli --target "$target"
