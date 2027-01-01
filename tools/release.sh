@@ -27,7 +27,9 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 sh tools/stamp_install.sh "$commit" > "$out/install.sh"
 # Rust writes the paths of its sources into the program. They would show the name of this Mac's account.
-CARGO_ENCODED_RUSTFLAGS=$(printf -- '--remap-path-prefix=%s=/build\037--remap-path-prefix=%s=/leansim' "$HOME" "$PWD")
+cargo_home=${CARGO_HOME:-$HOME/.cargo}
+CARGO_ENCODED_RUSTFLAGS=$(printf -- '--remap-path-prefix=%s=/build\037--remap-path-prefix=%s=/cargo\037--remap-path-prefix=%s=/leansim' \
+  "$HOME" "$cargo_home" "$PWD")
 export CARGO_ENCODED_RUSTFLAGS
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
   rustup target add "$target"
@@ -36,7 +38,7 @@ done
 lipo -create target/aarch64-apple-darwin/release/leansim target/x86_64-apple-darwin/release/leansim -output "$out/leansim"
 # Before signing, which sends the program to Apple. grep answers 1 only when it has read it all and found nothing.
 found=0
-LC_ALL=C grep -aqE '/(Users|Volumes)/' "$out/leansim" || found=$?
+LC_ALL=C grep -aqF -e /Users/ -e /Volumes/ -e "$HOME/" -e "$cargo_home/" -e "$PWD/" "$out/leansim" || found=$?
 [ "$found" = 1 ] || die "The program holds paths from this Mac, or can't be searched."
 if [ -n "${APPLE_CERTIFICATE:-}" ]; then
   tools/sign-mac.sh "$out/leansim"
