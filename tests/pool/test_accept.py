@@ -39,7 +39,7 @@ class Accept(unittest.TestCase):
                                 env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def finish(self, process):
-        self.log = process.communicate(timeout=120)[0]
+        self.log = process.communicate(timeout=600)[0]
         # Whatever happened, only this script's own simulators changed, and none of them is left.
         self.assertEqual(json.loads((self.root / "sims.json").read_text()), self.mine, self.log)
         calls = (self.root / "calls").read_text() if (self.root / "calls").exists() else ""

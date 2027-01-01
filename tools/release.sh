@@ -26,6 +26,9 @@ tools/check.py
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 sh tools/stamp_install.sh "$commit" > "$out/install.sh"
+# Rust writes the paths of its sources into the program. They would show the name of this Mac's account.
+CARGO_ENCODED_RUSTFLAGS=$(printf -- '--remap-path-prefix=%s=/build\037--remap-path-prefix=%s=/leansim' "$HOME" "$PWD")
+export CARGO_ENCODED_RUSTFLAGS
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
   rustup target add "$target"
   cargo build --release --locked -p leansim-cli --target "$target"
@@ -38,6 +41,7 @@ else
 fi
 codesign --verify --strict --all-architectures "$out/leansim"
 "$out/leansim" version | grep -F "build $version (commit $commit)"
+! grep -aqF "$HOME" "$out/leansim" || die "The program holds paths from this Mac."
 cp NOTICE "$out/"
 cd "$out"
 shasum -a 256 leansim > leansim.sha256
