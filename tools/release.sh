@@ -34,6 +34,10 @@ for target in aarch64-apple-darwin x86_64-apple-darwin; do
   cargo build --release --locked -p leansim-cli --target "$target"
 done
 lipo -create target/aarch64-apple-darwin/release/leansim target/x86_64-apple-darwin/release/leansim -output "$out/leansim"
+# Before signing, which sends the program to Apple. grep answers 1 only when it has read it all and found nothing.
+found=0
+LC_ALL=C grep -aqE '/(Users|Volumes)/' "$out/leansim" || found=$?
+[ "$found" = 1 ] || die "The program holds paths from this Mac, or can't be searched."
 if [ -n "${APPLE_CERTIFICATE:-}" ]; then
   tools/sign-mac.sh "$out/leansim"
 else
@@ -41,7 +45,6 @@ else
 fi
 codesign --verify --strict --all-architectures "$out/leansim"
 "$out/leansim" version | grep -F "build $version (commit $commit)"
-! grep -aqF "$HOME" "$out/leansim" || die "The program holds paths from this Mac."
 cp NOTICE "$out/"
 cd "$out"
 shasum -a 256 leansim > leansim.sha256
